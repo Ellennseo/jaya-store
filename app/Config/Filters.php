@@ -35,6 +35,7 @@ class Filters extends BaseFilters
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
         'auth'          => \App\Filters\AuthFilter::class,
+        'ingat'         => \App\Filters\IngatFilter::class,
     ];
 
     /**
@@ -54,6 +55,7 @@ class Filters extends BaseFilters
         'before' => [
             'forcehttps', // Force Global Secure Requests
             'pagecache',  // Web Page Caching
+            'ingat',
         ],
         'after' => [
             'pagecache',   // Web Page Caching

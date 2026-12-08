@@ -46,6 +46,7 @@
         min-height: 2.6em;
         display: -webkit-box;
         -webkit-line-clamp: 2;
+        line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
     }
@@ -56,7 +57,12 @@
 
 <?= $this->section('content') ?>
 <?php
+/**
+ * @var array  $produk
+ * @var string $cari
+ */
 $boleh = ! session()->get('logged_in') || session()->get('role') === 'pelanggan';
+$staf  = in_array(session()->get('role'), ['admin', 'kasir'], true);
 $cari  = $cari ?? '';
 
 // Stok dianggap "menipis" jika sisa sebanyak ini atau kurang
@@ -71,7 +77,7 @@ $ikon = static function (string $nama): string {
         'telur'  => 'bi-egg-fill',
         'kopi'   => 'bi-cup-hot-fill',
         'susu'   => 'bi-cup-straw',
-        'mie'    => 'bi-fork-knife',
+        'mie'    => 'bi-cup-hot-fill',
         'gula'   => 'bi-cookie',
     ];
     $n = strtolower($nama);
@@ -83,7 +89,7 @@ $ikon = static function (string $nama): string {
     return 'bi-box-seam-fill';
 };
 
-// Chip kategori muncul otomatis jika tabel produk punya kolom "kategori"
+// Chip kategori muncul otomatis jika produk punya kategori
 $daftarKategori = [];
 if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
     $daftarKategori = array_values(array_unique(array_filter(array_column($produk, 'kategori'))));
@@ -91,7 +97,16 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
 }
 ?>
 
-<h1 class="h3 mb-3">Daftar Produk Sembako</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Daftar Produk Sembako</h1>
+    <?php if ($staf): ?>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-success" href="<?= site_url('admin/kategori') ?>"><i class="bi bi-tags me-1"></i>Kelola kategori</a>
+            <a class="btn btn-outline-success" href="<?= site_url('admin/produk') ?>"><i class="bi bi-box-seam me-1"></i>Kelola produk</a>
+            <a class="btn btn-success" href="<?= site_url('admin/produk/tambah') ?>"><i class="bi bi-plus-lg me-1"></i>Tambah produk</a>
+        </div>
+    <?php endif; ?>
+</div>
 
 <form method="get" class="cari-bar mb-3">
     <div class="input-group input-group-lg">
@@ -169,7 +184,11 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
                         <small>/ <?= esc($p['satuan']) ?></small>
                     </p>
 
-                    <?php if ($habis): ?>
+                    <?php if ($staf): ?>
+                        <a href="<?= site_url('admin/produk/edit/' . $p['id']) ?>" class="btn btn-outline-success btn-sm mt-auto">
+                            <i class="bi bi-pencil me-1"></i>Ubah produk
+                        </a>
+                    <?php elseif ($habis): ?>
                         <button class="btn btn-secondary btn-sm mt-auto" disabled>Stok habis</button>
                     <?php elseif ($boleh): ?>
                         <a href="<?= site_url('keranjang/tambah/' . $p['id']) ?>" class="btn btn-success btn-sm mt-auto">
