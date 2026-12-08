@@ -7,6 +7,8 @@ $routes->get('/', 'Katalog::index');
 
 $routes->match(['get', 'post'], 'login', 'Auth::login');
 $routes->match(['get', 'post'], 'register', 'Auth::register');
+$routes->match(['get', 'post'], 'lupa-password', 'Auth::lupa');
+$routes->match(['get', 'post'], 'reset-password/(:segment)', 'Auth::reset/$1');
 $routes->get('logout', 'Auth::logout');
 
 // Pelanggan
@@ -15,6 +17,7 @@ $routes->group('', ['filter' => 'auth:pelanggan'], function ($routes) {
     $routes->get('keranjang/tambah/(:num)', 'Keranjang::tambah/$1');
     $routes->post('keranjang/ubah/(:num)', 'Keranjang::ubah/$1');
     $routes->post('keranjang/hapus/(:num)', 'Keranjang::hapus/$1');
+    $routes->get('keranjang/checkout', 'Keranjang::form');
     $routes->post('keranjang/checkout', 'Keranjang::checkout');
     $routes->get('pesanan', 'Pesanan::index');
     $routes->get('pesanan/(:num)', 'Pesanan::detail/$1');
