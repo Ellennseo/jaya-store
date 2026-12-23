@@ -5,10 +5,10 @@ use CodeIgniter\Router\RouteCollection;
 /** @var RouteCollection $routes */
 $routes->get('/', 'Katalog::index');
 
-$routes->match(['get', 'post'], 'login', 'Auth::login');
-$routes->match(['get', 'post'], 'register', 'Auth::register');
-$routes->match(['get', 'post'], 'lupa-password', 'Auth::lupa');
-$routes->match(['get', 'post'], 'reset-password/(:segment)', 'Auth::reset/$1');
+$routes->match(['GET', 'POST'], 'login', 'Auth::login');
+$routes->match(['GET', 'POST'], 'register', 'Auth::register');
+$routes->match(['GET', 'POST'], 'lupa-password', 'Auth::lupa');
+$routes->match(['GET', 'POST'], 'reset-password/(:segment)', 'Auth::reset/$1');
 $routes->get('logout', 'Auth::logout');
 
 // Pelanggan
@@ -23,11 +23,17 @@ $routes->group('', ['filter' => 'auth:pelanggan'], function ($routes) {
     $routes->get('pesanan/(:num)', 'Pesanan::detail/$1');
 });
 
+// Dashboard: admin, kasir, dan pemilik toko
+$routes->get('dashboard', 'Dashboard::index', ['filter' => 'auth:admin,kasir,pemilik']);
+
+// Laporan penjualan: admin dan pemilik toko
+$routes->get('laporan', 'Laporan::index', ['filter' => 'auth:admin,pemilik']);
+
 // Admin dan kasir
-$routes->get('dashboard', 'Dashboard::index', ['filter' => 'auth:admin,kasir']);
 $routes->group('staff', ['filter' => 'auth:admin,kasir'], function ($routes) {
     $routes->get('pesanan', 'Staff\Pesanan::index');
     $routes->get('pesanan/(:num)', 'Staff\Pesanan::detail/$1');
+    $routes->get('pesanan/nota/(:num)', 'Staff\Pesanan::nota/$1');
     $routes->post('pesanan/selesai/(:num)', 'Staff\Pesanan::selesai/$1');
     $routes->post('pesanan/batal/(:num)', 'Staff\Pesanan::batal/$1');
 });
@@ -35,8 +41,8 @@ $routes->group('staff', ['filter' => 'auth:admin,kasir'], function ($routes) {
 // Admin
 $routes->group('admin', ['filter' => 'auth:admin,kasir'], function ($routes) {
     $routes->get('produk', 'Admin\Produk::index');
-    $routes->match(['get', 'post'], 'produk/tambah', 'Admin\Produk::tambah');
-    $routes->match(['get', 'post'], 'produk/edit/(:num)', 'Admin\Produk::edit/$1');
+    $routes->match(['GET', 'POST'], 'produk/tambah', 'Admin\Produk::tambah');
+    $routes->match(['GET', 'POST'], 'produk/edit/(:num)', 'Admin\Produk::edit/$1');
     $routes->post('produk/hapus/(:num)', 'Admin\Produk::hapus/$1');
     $routes->post('produk/stok/(:num)', 'Admin\Produk::tambahStok/$1');
 

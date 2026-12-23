@@ -36,10 +36,9 @@
 </table>
 </div>
 
-<form method="post" action="<?= site_url('keranjang/checkout') ?>">
-    <?= csrf_field() ?>
+<div class="d-flex gap-2">
     <a href="<?= site_url('/') ?>" class="btn btn-outline-secondary">Lanjut belanja</a>
-    <button class="btn btn-success">Pesan Sekarang</button>
-</form>
+    <a href="<?= site_url('keranjang/checkout') ?>" class="btn btn-success">Lanjut ke checkout</a>
+</div>
 <?php endif; ?>
 <?= $this->endSection() ?>

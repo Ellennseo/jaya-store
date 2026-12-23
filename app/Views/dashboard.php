@@ -24,12 +24,16 @@
 
 <h2 class="h6 text-muted mb-2">Menu</h2>
 <div class="row g-3">
-    <div class="col-6 col-md-3"><a href="<?= site_url('staff/pesanan') ?>" class="btn btn-outline-success w-100 py-3">📋 Pesanan Masuk</a></div>
-    <?php if (session()->get('role') === 'admin'): ?>
-        <div class="col-6 col-md-3"><button class="btn btn-outline-secondary w-100 py-3" disabled>📦 Kelola Produk (segera)</button></div>
-        <div class="col-6 col-md-3"><button class="btn btn-outline-secondary w-100 py-3" disabled>📥 Stok Masuk (segera)</button></div>
-        <div class="col-6 col-md-3"><button class="btn btn-outline-secondary w-100 py-3" disabled>👥 Kelola Kasir (segera)</button></div>
-        <div class="col-6 col-md-3"><button class="btn btn-outline-secondary w-100 py-3" disabled>📊 Laporan (segera)</button></div>
+    <?php $peran = session()->get('role'); ?>
+    <?php if (in_array($peran, ['admin', 'kasir'], true)): ?>
+        <div class="col-6 col-md-3"><a href="<?= site_url('staff/pesanan') ?>" class="btn btn-outline-success w-100 py-3">📋 Pesanan Masuk</a></div>
+    <?php endif; ?>
+    <?php if ($peran === 'admin'): ?>
+        <div class="col-6 col-md-3"><a href="<?= site_url('admin/produk') ?>" class="btn btn-outline-success w-100 py-3">📦 Kelola Produk &amp; Stok</a></div>
+        <div class="col-6 col-md-3"><a href="<?= site_url('admin/kategori') ?>" class="btn btn-outline-success w-100 py-3">🏷️ Kelola Kategori</a></div>
+    <?php endif; ?>
+    <?php if (in_array($peran, ['admin', 'pemilik'], true)): ?>
+        <div class="col-6 col-md-3"><a href="<?= site_url('laporan') ?>" class="btn btn-outline-success w-100 py-3">📊 Laporan Penjualan</a></div>
     <?php endif; ?>
     <div class="col-6 col-md-3"><a href="<?= site_url('/') ?>" class="btn btn-outline-secondary w-100 py-3">🛍️ Lihat Katalog</a></div>
 </div>

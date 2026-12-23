@@ -11,6 +11,8 @@ class UserSeeder extends Seeder
         $now = date('Y-m-d H:i:s');
 
         $akun = [
+            ['Admin Toko',       'admin@jaya.test',     'admin12345',     'admin'],
+            ['Pemilik Toko',     'pemilik@jaya.test',   'pemilik12345',   'pemilik'],
             ['Kasir Budi',       'kasir@jaya.test',     'kasir12345',     'kasir'],
             ['Pelanggan Demo',   'pelanggan@jaya.test', 'pelanggan12345', 'pelanggan'],
         ];

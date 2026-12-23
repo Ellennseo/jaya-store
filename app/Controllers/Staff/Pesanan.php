@@ -19,11 +19,17 @@ class Pesanan extends BaseController
         return view('staff/pesanan', ['judul' => 'Pesanan Masuk', 'pesanan' => $data]);
     }
 
-    public function detail(int $id)
+    /** Ambil satu pesanan beserta nama pelanggan, kasir, dan daftar barangnya. */
+    private function ambilPesanan(int $id): ?array
     {
-        $trx = model(TransaksiModel::class)->find($id);
+        $trx = model(TransaksiModel::class)
+            ->select('transaksi.*, pelanggan.nama AS pelanggan, kasir.nama AS kasir')
+            ->join('users pelanggan', 'pelanggan.id = transaksi.pelanggan_id', 'left')
+            ->join('users kasir', 'kasir.id = transaksi.kasir_id', 'left')
+            ->where('transaksi.id', $id)
+            ->first();
         if (! $trx) {
-            return redirect()->to('/staff/pesanan')->with('errors', ['Pesanan tidak ditemukan.']);
+            return null;
         }
 
         $detail = model(DetailTransaksiModel::class)
@@ -32,12 +38,32 @@ class Pesanan extends BaseController
             ->where('transaksi_id', $id)
             ->findAll();
 
-        return view('pesanan/detail', [
+        return ['trx' => $trx, 'detail' => $detail];
+    }
+
+    public function detail(int $id)
+    {
+        $data = $this->ambilPesanan($id);
+        if (! $data) {
+            return redirect()->to('/staff/pesanan')->with('errors', ['Pesanan tidak ditemukan.']);
+        }
+
+        return view('pesanan/detail', $data + [
             'judul'   => 'Detail Pesanan',
-            'trx'     => $trx,
-            'detail'  => $detail,
             'kembali' => site_url('staff/pesanan'),
+            'nota'    => site_url('staff/pesanan/nota/' . $id),
         ]);
+    }
+
+    /** Nota siap cetak, dibuka di tab baru lalu dicetak lewat browser. */
+    public function nota(int $id)
+    {
+        $data = $this->ambilPesanan($id);
+        if (! $data) {
+            return redirect()->to('/staff/pesanan')->with('errors', ['Pesanan tidak ditemukan.']);
+        }
+
+        return view('staff/nota', $data);
     }
 
     public function selesai(int $id)
