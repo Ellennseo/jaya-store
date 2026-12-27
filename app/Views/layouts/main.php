@@ -7,10 +7,11 @@ $jumlahKeranjang = array_sum(session()->get('keranjang') ?? []);
 $path  = trim(uri_string(), '/');
 $aktif = static fn (string $p): string => ($p === '' ? $path === '' : str_starts_with($path, $p)) ? 'active' : '';
 
-// TODO: ganti dengan data toko yang sebenarnya
-$waNomor  = '6281234567890';          // format internasional, tanpa + atau spasi
-$alamat   = '[Isi alamat toko]';
-$jamBuka  = 'Setiap hari, 07.00 - 21.00';
+// Data toko diatur di app/Config/Toko.php (atau .env: toko.alamat, toko.waNomor, toko.jamBuka)
+$toko     = config('Toko');
+$waNomor  = $toko->waNomor;
+$alamat   = $toko->alamat;
+$jamBuka  = $toko->jamBuka;
 $judulTab = ! empty($judul) ? $judul . ' - Jaya Store' : 'Jaya Store';
 ?>
 <!DOCTYPE html>
@@ -205,6 +206,12 @@ $judulTab = ! empty($judul) ? $judul . ' - Jaya Store' : 'Jaya Store';
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
             </div>
         <?php endif; ?>
+        <?php if (session()->getFlashdata('error')):?>
+            <div class="alert alert-danger alert-dismissible fade show py-2" role="alert">
+                Formulir sudah kedaluwarsa. Silakan coba kirim sekali lagi.
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+            </div>
+        <?php endif; ?>
         <?php foreach ((array) session()->getFlashdata('errors') as $err): ?>
             <div class="alert alert-danger alert-dismissible fade show py-2" role="alert">
                 <?= esc($err) ?>
@@ -236,7 +243,7 @@ $judulTab = ! empty($judul) ? $judul . ' - Jaya Store' : 'Jaya Store';
                 <a class="btn btn-light btn-sm mb-3" href="https://wa.me/<?= esc($waNomor, 'url') ?>" target="_blank" rel="noopener">
                     <i class="bi bi-whatsapp me-1 text-success"></i> Chat WhatsApp
                 </a>
-                <p class="mb-0 small">Pembayaran: bayar di tempat (COD) atau transfer bank.</p>
+                <p class="mb-0 small">Pembayaran: bayar di tempat (COD) saat barang diterima atau diambil.</p>
             </div>
         </div>
     </div>

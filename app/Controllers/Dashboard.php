@@ -18,7 +18,7 @@ class Dashboard extends BaseController
         return view('dashboard', [
             'judul'            => 'Dashboard',
             'jumlahProduk'     => $db->table('produk')->countAllResults(),
-            'stokTipis'        => $db->table('produk')->where('stok <', 10)->countAllResults(),
+            'stokTipis'        => $db->table('produk')->where('stok <=', config('Toko')->batasStokMenipis)->countAllResults(),
             'pesananBaru'      => $db->table('transaksi')->where('status', 'dipesan')->countAllResults(),
             'penjualanHariIni' => (float) ($omzet->jumlah ?? 0),
         ]);

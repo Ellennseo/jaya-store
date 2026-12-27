@@ -39,7 +39,7 @@ $routes->group('staff', ['filter' => 'auth:admin,kasir'], function ($routes) {
 });
 
 // Admin
-$routes->group('admin', ['filter' => 'auth:admin,kasir'], function ($routes) {
+$routes->group('admin', ['filter' => 'auth:admin'], function ($routes) {
     $routes->get('produk', 'Admin\Produk::index');
     $routes->match(['GET', 'POST'], 'produk/tambah', 'Admin\Produk::tambah');
     $routes->match(['GET', 'POST'], 'produk/edit/(:num)', 'Admin\Produk::edit/$1');

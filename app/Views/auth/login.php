@@ -47,6 +47,7 @@
             box-shadow: 0 0 0 .25rem rgba(21, 128, 61, .2);
         }
         .form-label { font-weight: 600; }
+        .form-check-input:checked { background-color: var(--jaya-green); border-color: var(--jaya-green); }
 
         /* Logo (sama dengan navbar utama) */
         .jaya-logo { display: inline-flex; align-items: center; gap: .6rem; text-decoration: none; }
@@ -125,6 +126,9 @@
                 <?php if (session()->getFlashdata('success')): ?>
                     <div class="alert alert-success" role="alert"><?= esc(session()->getFlashdata('success')) ?></div>
                 <?php endif; ?>
+                <?php if (session()->getFlashdata('error')): // dari filter CSRF ?>
+                    <div class="alert alert-danger py-2" role="alert">Formulir sudah kedaluwarsa. Silakan coba masuk sekali lagi.</div>
+                <?php endif; ?>
                 <?php foreach ((array) session()->getFlashdata('errors') as $err): ?>
                     <div class="alert alert-danger py-2" role="alert"><?= esc($err) ?></div>
                 <?php endforeach; ?>
@@ -137,8 +141,11 @@
                                class="form-control form-control-lg" placeholder="nama@email.com"
                                autocomplete="email" autofocus required>
                     </div>
-                    <div class="mb-4">
-                        <label class="form-label" for="password">Password</label>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-baseline">
+                            <label class="form-label" for="password">Password</label>
+                            <a class="small fw-semibold" href="<?= site_url('lupa-password') ?>">Lupa password?</a>
+                        </div>
                         <div class="input-group input-group-lg">
                             <input type="password" id="password" name="password"
                                    class="form-control" placeholder="Masukkan password"
@@ -148,6 +155,10 @@
                                 <i class="bi bi-eye" id="togglePasswordIcon"></i>
                             </button>
                         </div>
+                    </div>
+                    <div class="form-check mb-4">
+                        <input class="form-check-input" type="checkbox" id="ingat" name="ingat" value="1" <?= old('ingat') ? 'checked' : '' ?>>
+                        <label class="form-check-label" for="ingat">Ingat saya selama 30 hari</label>
                     </div>
                     <button class="btn btn-success btn-lg w-100" type="submit">Masuk</button>
                 </form>

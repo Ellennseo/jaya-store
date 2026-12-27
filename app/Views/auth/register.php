@@ -122,6 +122,10 @@
                 <h1 class="h3 mb-1">Buat akun baru</h1>
                 <p class="text-muted mb-4">Sudah punya akun? <a class="fw-semibold" href="<?= site_url('login') ?>">Masuk</a></p>
 
+                <?php if (session()->getFlashdata('error')): // dari filter CSRF ?>
+                    <div class="alert alert-danger py-2" role="alert">Formulir sudah kedaluwarsa. Silakan coba daftar sekali lagi.</div>
+                <?php endif; ?>
+                
                 <?php foreach ((array) session()->getFlashdata('errors') as $err): ?>
                     <div class="alert alert-danger py-2" role="alert"><?= esc($err) ?></div>
                 <?php endforeach; ?>

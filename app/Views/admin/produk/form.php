@@ -11,7 +11,8 @@
 <?php
 $edit   = $produk !== null;
 $action = $edit ? site_url('admin/produk/edit/' . $produk['id']) : site_url('admin/produk/tambah');
-$nilai  = static fn (string $k, $default = '') => old($k, $produk[$k] ?? $default);
+// esc() supaya tanda kutip atau <script> di data produk tidak merusak halaman
+$nilai  = static fn (string $k, $default = '') => esc(old($k, $produk[$k] ?? $default, false));
 $kategoriDipilih = (string) old('kategori_id', $produk['kategori_id'] ?? '');
 ?>
 

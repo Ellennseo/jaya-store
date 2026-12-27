@@ -52,6 +52,9 @@
     }
     .produk-harga { font-size: 1.2rem; font-weight: 800; color: var(--jaya-green-dark); }
     .produk-harga small { font-size: .8rem; font-weight: 500; color: #6B7280; }
+    .produk-stok { font-size: .85rem; color: #6B7280; }
+    .produk-stok.low { color: #B45309; font-weight: 600; }
+    .produk-stok.out { color: #9CA3AF; }
 </style>
 <?= $this->endSection() ?>
 
@@ -62,11 +65,11 @@
  * @var string $cari
  */
 $boleh = ! session()->get('logged_in') || session()->get('role') === 'pelanggan';
-$staf  = in_array(session()->get('role'), ['admin', 'kasir'], true);
+$staf  = session()->get('role') === 'admin'; // tombol kelola produk hanya untuk admin
 $cari  = $cari ?? '';
 
 // Stok dianggap "menipis" jika sisa sebanyak ini atau kurang
-$batasMenipis = 5;
+$batasMenipis = config('Toko')->batasStokMenipis;
 
 // Ikon placeholder berdasarkan kata di nama produk (dipakai bila belum ada foto)
 $ikon = static function (string $nama): string {
@@ -179,9 +182,12 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
 
                 <div class="card-body d-flex flex-column">
                     <h2 class="h6 produk-nama"><?= esc($p['nama']) ?></h2>
-                    <p class="produk-harga mb-3">
+                    <p class="produk-harga mb-1">
                         Rp <?= number_format((float) $p['harga'], 0, ',', '.') ?>
                         <small>/ <?= esc($p['satuan']) ?></small>
+                    </p>
+                    <p class="produk-stok <?= $badgeKelas ?> mb-3">
+                        <i class="bi bi-box-seam me-1" aria-hidden="true"></i>Stok: <?= $stok ?> <?= esc($p['satuan']) ?>
                     </p>
 
                     <?php if ($staf): ?>

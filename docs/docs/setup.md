@@ -37,6 +37,15 @@ Di C:\xampp\php\php.ini pastikan extension=intl aktif (tanpa tanda ;).
    b) jalankan "php spark serve", lalu buka http://localhost:8080
 
 Akun demo:
-- Admin     : admin@jaya.test / admin12345
-- Kasir     : kasir@jaya.test / kasir12345
-- Pelanggan : pelanggan@jaya.test / pelanggan12345
+Akun demo (dibuat oleh UserSeeder, ganti password sebelum dipakai sungguhan):
+- Admin     : admin@jaya.test / admin12345        -> kelola produk, kategori, pesanan, laporan
+- Pemilik   : pemilik@jaya.test / pemilik12345    -> dashboard dan laporan penjualan
+- Kasir     : kasir@jaya.test / kasir12345        -> pesanan masuk dan cetak nota
+- Pelanggan : pelanggan@jaya.test / pelanggan12345 -> belanja dan riwayat pesanan
+
+Setelah menarik pembaruan kode (git pull), jalankan lagi:
+   php spark migrate
+   php spark db:seed UserSeeder
+
+Lupa password: tanpa server email, tautan reset hanya tampil di layar saat
+CI_ENVIRONMENT = development. Tautan juga dicatat di writable/logs.

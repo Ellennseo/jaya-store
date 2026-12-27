@@ -43,6 +43,14 @@ class Auth extends BaseController
         }
 
         if ($this->request->is('post')) {
+            // Batasi tebak-tebakan password: 5 percobaan per menit per alamat IP
+            $throttler = service('throttler');
+            if ($throttler->check('login-' . md5($this->request->getIPAddress()), 5, MINUTE) === false) {
+                return redirect()->back()->withInput()->with('errors', [
+                    'Terlalu banyak percobaan login. Tunggu ' . max(1, $throttler->getTokenTime()) . ' detik lalu coba lagi.',
+                ]);
+            }
+
             $user = model(UserModel::class)
                 ->where('email', $this->request->getPost('email'))
                 ->first();
@@ -126,7 +134,11 @@ class Auth extends BaseController
                 'password'   => 'required|min_length[8]',
                 'konfirmasi' => 'required|matches[password]',
             ];
-            if (! $this->validate($rules)) {
+            $pesan = [
+                'password'   => ['required' => 'Password baru wajib diisi.', 'min_length' => 'Password baru minimal 8 karakter.'],
+                'konfirmasi' => ['required' => 'Ulangi password baru.', 'matches' => 'Kedua password tidak sama.'],
+            ];
+            if (! $this->validate($rules, $pesan)) {
                 return redirect()->back()->with('errors', $this->validator->getErrors());
             }
 

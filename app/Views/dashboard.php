@@ -17,7 +17,7 @@
         <div class="h5 mb-0"><?= (int) ($jumlahProduk ?? 0) ?></div>
     </div></div></div>
     <div class="col-6 col-md-3"><div class="card shadow-sm border-0"><div class="card-body">
-        <div class="text-muted small">Stok menipis (&lt; 10)</div>
+        <div class="text-muted small">Perlu restok (stok &le; <?= (int) config('Toko')->batasStokMenipis ?>)</div>
         <div class="h5 mb-0 text-danger"><?= (int) ($stokTipis ?? 0) ?></div>
     </div></div></div>
 </div>
