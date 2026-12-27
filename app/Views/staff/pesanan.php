@@ -9,7 +9,7 @@
         <tr><td colspan="7" class="text-center text-muted">Belum ada pesanan.</td></tr>
     <?php endif; ?>
     <?php foreach ($pesanan as $t):
-        $warna = ['dipesan' => 'warning', 'selesai' => 'success', 'batal' => 'secondary'][$t['status']] ?? 'secondary'; ?>
+        $warna = status_warna($t['status']); ?>
         <tr>
             <td><?= esc($t['kode_transaksi']) ?></td>
             <td><?= esc($t['pelanggan'] ?? 'Pembeli langsung') ?></td>
@@ -23,19 +23,13 @@
                 <?php endif; ?>
             </td>
             <td>Rp <?= number_format((float) $t['total'], 0, ',', '.') ?></td>
-            <td><span class="badge bg-<?= $warna ?>"><?= esc($t['status']) ?></span></td>
-            <td class="d-flex gap-1">
-                <a href="<?= site_url('staff/pesanan/' . $t['id']) ?>" class="btn btn-sm btn-outline-secondary">Detail</a>
-                <a href="<?= site_url('staff/pesanan/nota/' . $t['id']) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" title="Cetak nota"><i class="bi bi-printer"></i> Nota</a>
-                <?php if ($t['status'] === 'dipesan'): ?>
-                    <form method="post" action="<?= site_url('staff/pesanan/selesai/' . $t['id']) ?>">
-                        <?= csrf_field() ?><button class="btn btn-sm btn-success">Selesaikan</button>
-                    </form>
-                    <form method="post" action="<?= site_url('staff/pesanan/batal/' . $t['id']) ?>"
-                          onsubmit="return confirm('Batalkan pesanan ini?')">
-                        <?= csrf_field() ?><button class="btn btn-sm btn-outline-danger">Batal</button>
-                    </form>
-                <?php endif; ?>
+            <td><span class="badge bg-<?= $warna ?>"><?= esc(status_label($t['status'], $t['metode'] ?? null)) ?></span></td>
+            <td>
+                <div class="d-flex flex-wrap gap-1">
+                    <a href="<?= site_url('staff/pesanan/' . $t['id']) ?>" class="btn btn-sm btn-outline-secondary">Detail</a>
+                    <a href="<?= site_url('staff/pesanan/nota/' . $t['id']) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary text-nowrap" title="Cetak nota"><i class="bi bi-printer"></i> Nota</a>
+                    <?= view('staff/_aksi_pesanan', ['t' => $t]) ?>
+                </div>
             </td>
         </tr>
     <?php endforeach; ?>

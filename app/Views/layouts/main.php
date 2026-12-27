@@ -125,6 +125,7 @@ $judulTab = ! empty($judul) ? $judul . ' - Jaya Store' : 'Jaya Store';
         .jaya-footer-bottom { border-top: 1px solid rgba(255, 255, 255, .15); }
     </style>
     <?= $this->renderSection('styles') ?>
+        <link href="<?= base_url('css/jaya.css') ?>" rel="stylesheet">
 </head>
 <body class="d-flex flex-column min-vh-100">
 

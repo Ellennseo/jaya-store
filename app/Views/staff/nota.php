@@ -9,7 +9,7 @@ $ambil    = ($trx['metode'] ?? 'antar') === 'ambil';
 $ongkir   = (float) ($trx['ongkir'] ?? 0);
 $subtotal = (float) $trx['total'] - $ongkir;
 $uang     = $trx['uang_disiapkan'] ?? null;
-$status   = ['dipesan' => 'Belum selesai', 'selesai' => 'Selesai', 'batal' => 'DIBATALKAN'][$trx['status']] ?? $trx['status'];
+$status   = $trx['status'] === 'batal' ? 'DIBATALKAN' : status_label($trx['status'], $trx['metode'] ?? null);
 ?>
 <!DOCTYPE html>
 <html lang="id">

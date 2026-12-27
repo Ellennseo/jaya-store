@@ -87,6 +87,7 @@
         .btn-eye { border-color: var(--bs-border-color); color: #6B7280; }
         .btn-eye:hover { background: var(--jaya-green-soft); color: var(--jaya-green); border-color: var(--bs-border-color); }
     </style>
+        <link href="<?= base_url('css/jaya.css') ?>" rel="stylesheet">
 </head>
 <body>
 <div class="container-fluid p-0">

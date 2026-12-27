@@ -9,7 +9,7 @@
         <tr><td colspan="6" class="text-center text-muted">Belum ada pesanan.</td></tr>
     <?php endif; ?>
     <?php foreach ($pesanan as $t):
-        $warna = ['dipesan' => 'warning', 'selesai' => 'success', 'batal' => 'secondary'][$t['status']] ?? 'secondary'; ?>
+        $warna = status_warna($t['status']); ?>
         <tr>
             <td><?= esc($t['kode_transaksi']) ?></td>
             <td><?= esc($t['tanggal']) ?></td>
@@ -22,7 +22,7 @@
                 <?php endif; ?>
             </td>
             <td>Rp <?= number_format((float) $t['total'], 0, ',', '.') ?></td>
-            <td><span class="badge bg-<?= $warna ?>"><?= esc($t['status']) ?></span></td>
+                <td><span class="badge bg-<?= $warna ?>"><?= esc(status_label($t['status'], $t['metode'] ?? null)) ?></span></td>
             <td><a href="<?= site_url('pesanan/' . $t['id']) ?>" class="btn btn-sm btn-outline-success">Detail</a></td>
         </tr>
     <?php endforeach; ?>
