@@ -155,10 +155,15 @@ $judulTab = ! empty($judul) ? $judul . ' - Jaya Store' : 'Jaya Store';
                 <?php if ($login && $role === 'pelanggan'): ?>
                     <li class="nav-item"><a class="nav-link <?= $aktif('pesanan') ?>" href="<?= site_url('pesanan') ?>">Pesanan Saya</a></li>
                 <?php elseif ($login): ?>
-                    <li class="nav-item"><a class="nav-link <?= $aktif('dashboard') ?>" href="<?= site_url('dashboard') ?>">Dashboard</a></li>
-                    <li class="nav-item"><a class="nav-link <?= $aktif('staff/pesanan') ?>" href="<?= site_url('staff/pesanan') ?>">Pesanan Masuk</a></li>
+                        <li class="nav-item"><a class="nav-link <?= $aktif('dashboard') ?>" href="<?= site_url('dashboard') ?>">Dashboard</a></li>
+                    <?php if (in_array($role, ['admin', 'kasir'], true)): ?>
+                        <li class="nav-item"><a class="nav-link <?= $aktif('staff/pesanan') ?>" href="<?= site_url('staff/pesanan') ?>">Pesanan Masuk</a></li>
+                    <?php endif; ?>
                     <?php if ($role === 'admin'): ?>
                         <li class="nav-item"><a class="nav-link <?= $aktif('admin/produk') ?>" href="<?= site_url('admin/produk') ?>">Produk</a></li>
+                    <?php endif; ?>
+                    <?php if (in_array($role, ['admin', 'pemilik'], true)): ?>
+                        <li class="nav-item"><a class="nav-link <?= $aktif('laporan') ?>" href="<?= site_url('laporan') ?>">Laporan</a></li>
                     <?php endif; ?>
                 <?php endif; ?>
             </ul>

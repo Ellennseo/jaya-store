@@ -15,7 +15,7 @@ class Toko extends BaseConfig
     public string $alamat = 'Jl. Mulawarman Teritip, Kec Balikpapan Timur., Kota Balikpapan, Kalimantan Timur 76118';
 
     /** Nomor WhatsApp format internasional, tanpa +, spasi, atau tanda hubung. */
-    public string $waNomor = '0831-2568-3539';
+    public string $waNomor = '6283125683539';
 
     /** Jam buka yang tampil di footer. */
     public string $jamBuka = 'Setiap hari, 07.00 - 21.00';
