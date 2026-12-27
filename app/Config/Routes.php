@@ -34,6 +34,8 @@ $routes->group('staff', ['filter' => 'auth:admin,kasir'], function ($routes) {
     $routes->get('pesanan', 'Staff\Pesanan::index');
     $routes->get('pesanan/(:num)', 'Staff\Pesanan::detail/$1');
     $routes->get('pesanan/nota/(:num)', 'Staff\Pesanan::nota/$1');
+    $routes->post('pesanan/proses/(:num)', 'Staff\Pesanan::proses/$1');
+    $routes->post('pesanan/siap/(:num)', 'Staff\Pesanan::siap/$1');
     $routes->post('pesanan/selesai/(:num)', 'Staff\Pesanan::selesai/$1');
     $routes->post('pesanan/batal/(:num)', 'Staff\Pesanan::batal/$1');
 });

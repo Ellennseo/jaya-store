@@ -147,6 +147,8 @@ a { font-weight: 700; }
 .badge.bg-success, .badge.text-bg-success { background: var(--j-hijau) !important; }
 .badge.bg-secondary, .badge.text-bg-secondary { background: var(--j-abu) !important; }
 .badge.bg-danger, .badge.text-bg-danger { background: var(--j-pink) !important; }
+.badge.bg-info, .badge.text-bg-info { background: var(--j-ungu) !important; }         /* status diproses */
+.badge.bg-primary, .badge.text-bg-primary { background: var(--j-oranye) !important; } /* status siap */
 .badge.text-bg-light { background: var(--j-putih) !important; }
 
 /* ---------- Pesan (alert) ---------- */

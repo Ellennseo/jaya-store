@@ -6,7 +6,7 @@
  * $nota hanya dikirim dari halaman staf.
  */
 $rupiah   = static fn ($n) => 'Rp ' . number_format((float) $n, 0, ',', '.');
-$warna    = ['dipesan' => 'warning', 'selesai' => 'success', 'batal' => 'secondary'][$trx['status']] ?? 'secondary';
+$warna    = status_warna($trx['status']);
 $ambil    = ($trx['metode'] ?? 'antar') === 'ambil';
 $ongkir   = (float) ($trx['ongkir'] ?? 0);
 $subtotal = (float) $trx['total'] - $ongkir;
@@ -18,13 +18,14 @@ $uang     = $trx['uang_disiapkan'] ?? null;
         <h1 class="h4 mb-1">Pesanan <?= esc($trx['kode_transaksi']) ?></h1>
         <p class="text-muted mb-0">
             <?= esc($trx['tanggal']) ?> ·
-            <span class="badge bg-<?= $warna ?> text-capitalize"><?= esc($trx['status']) ?></span>
+            <span class="badge bg-<?= $warna ?>"><?= esc(status_label($trx['status'], $trx['metode'] ?? null)) ?></span>
             <?php if (! empty($trx['pelanggan'])): ?> · Pelanggan: <?= esc($trx['pelanggan']) ?><?php endif; ?>
         </p>
     </div>
-    <div class="d-flex gap-2">
-        <?php if (! empty($nota)): ?>
-            <a href="<?= esc($nota) ?>" target="_blank" rel="noopener" class="btn btn-success">
+    <div class="d-flex flex-wrap gap-2">
+        <?php if (! empty($nota)): // tombol khusus kasir/admin ?>
+            <?= view('staff/_aksi_pesanan', ['t' => $trx, 'ukuran' => '']) ?>
+            <a href="<?= esc($nota) ?>" target="_blank" rel="noopener" class="btn btn-outline-secondary">
                 <i class="bi bi-printer me-1"></i>Cetak nota
             </a>
         <?php endif; ?>
@@ -32,7 +33,28 @@ $uang     = $trx['uang_disiapkan'] ?? null;
     </div>
 </div>
 
-<?php if ($ambil && ! empty($trx['kode_pengambilan']) && $trx['status'] === 'dipesan'): ?>
+<?php
+// Langkah status pesanan: yang sudah dilewati dan yang sedang berjalan diberi warna
+$langkah  = ['dipesan', 'diproses', 'siap', 'selesai'];
+$posisi   = array_search($trx['status'], $langkah, true);
+?>
+<?php if ($trx['status'] === 'batal'): ?>
+    <div class="alert alert-danger">Pesanan ini dibatalkan.</div>
+<?php else: ?>
+    <ol class="list-unstyled d-flex flex-wrap align-items-center gap-2 mb-4" aria-label="Status pesanan">
+        <?php foreach ($langkah as $i => $l): ?>
+            <li class="d-flex align-items-center gap-2">
+                <span class="badge <?= $i <= $posisi ? 'bg-' . status_warna($l) : 'text-bg-light' ?> fs-6 fw-bold"
+                      <?= $i === $posisi ? 'aria-current="step"' : '' ?>>
+                    <?= $i < $posisi ? '<i class="bi bi-check-lg"></i> ' : '' ?><?= esc(status_label($l, $trx['metode'] ?? null)) ?>
+                </span>
+                <?php if ($i < count($langkah) - 1): ?><i class="bi bi-arrow-right" aria-hidden="true"></i><?php endif; ?>
+            </li>
+        <?php endforeach; ?>
+    </ol>
+<?php endif; ?>
+
+<?php if ($ambil && ! empty($trx['kode_pengambilan']) && in_array($trx['status'], status_aktif(), true)): ?>
     <div class="alert alert-success d-flex align-items-center gap-3">
         <i class="bi bi-shop fs-3"></i>
         <div>
