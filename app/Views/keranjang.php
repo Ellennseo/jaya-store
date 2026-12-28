@@ -77,6 +77,13 @@
     .krj-toast button { border: 0; background: none; padding: 0; color: #FFD21F; font-weight: 800; text-decoration: underline; }
     @media (max-width: 991.98px) { .krj-toast { left: 16px; right: 16px; bottom: 100px; max-width: none; } }
 
+    /* Jendela konfirmasi */
+    .modal-krj .modal-content { border: 2.5px solid #0B0B0B; border-radius: 14px; background: #fff;
+                                box-shadow: 1px 1px 0 #0B0B0B, 2px 2px 0 #0B0B0B, 3px 3px 0 #0B0B0B, 4px 4px 0 #0B0B0B, 5px 5px 0 #0B0B0B, 6px 6px 0 #0B0B0B; }
+    .modal-krj-ikon { width: 72px; height: 72px; margin: 0 auto; display: grid; place-items: center; font-size: 2rem;
+                      background: #D92D2D; color: #fff; border: 2.5px solid #0B0B0B; border-radius: 16px; }
+    .modal-backdrop.show { opacity: .6; }
+
     /* Keranjang kosong */
     .krj-kosong-ikon { width: 120px; height: 120px; display: grid; place-items: center; margin: 0 auto;
                        font-size: 4rem; background: #FFD21F; border: 2.5px solid #0B0B0B; border-radius: 24px;
@@ -178,10 +185,9 @@ $ikon = static function (string $nama): string {
 
             <div class="d-flex flex-wrap justify-content-between gap-3 mt-4">
                 <a href="<?= site_url('/') ?>" class="btn btn-outline-secondary"><i class="bi bi-chevron-left me-1"></i>Lanjut belanja</a>
-                <form method="post" action="<?= site_url('keranjang/kosongkan') ?>" class="m-0 js-kosongkan">
-                    <?= csrf_field() ?>
-                    <button type="submit" class="btn btn-kosongkan"><i class="bi bi-trash3 me-1" aria-hidden="true"></i>Kosongkan keranjang</button>
-                </form>
+                <button type="button" class="btn btn-kosongkan" data-bs-toggle="modal" data-bs-target="#modalKosongkan">
+                    <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Kosongkan keranjang
+                </button>
             </div>
         </div>
 
@@ -198,6 +204,29 @@ $ikon = static function (string $nama): string {
                 </div>
             </div>
             <div class="krj-cod d-lg-none">Ongkir dihitung di langkah berikutnya, sesuai cara penerimaan. Bayar di tempat (COD).</div>
+        </div>
+    </div>
+
+    <!-- Jendela konfirmasi sebelum mengosongkan keranjang -->
+    <div class="modal fade modal-krj" id="modalKosongkan" tabindex="-1" aria-labelledby="judulKosongkan" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-body text-center p-4">
+                    <div class="modal-krj-ikon"><i class="bi bi-trash3" aria-hidden="true"></i></div>
+                    <h2 class="h4 mt-3 mb-2" id="judulKosongkan">Kosongkan keranjang?</h2>
+                    <p class="text-muted mb-0">
+                        Semua <strong><?= count($items) ?> produk (<?= $jumlahBarang ?> barang)</strong> akan dikeluarkan dari keranjang.
+                        Langkah ini tidak bisa diurungkan.
+                    </p>
+                </div>
+                <div class="modal-footer border-0 pt-0 px-4 pb-4 gap-2">
+                    <button type="button" class="btn btn-outline-secondary flex-fill" data-bs-dismiss="modal">Tidak jadi</button>
+                    <form method="post" action="<?= site_url('keranjang/kosongkan') ?>" class="m-0 flex-fill d-flex">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="btn btn-hapus flex-fill">Ya, kosongkan</button>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -239,12 +268,6 @@ $ikon = static function (string $nama): string {
             form.addEventListener('submit', function (e) {
                 if (form.dataset.kirim) { e.preventDefault(); return; }
                 form.dataset.kirim = '1';
-            });
-        });
-
-        document.querySelectorAll('.js-kosongkan').forEach(function (form) {
-            form.addEventListener('submit', function (e) {
-                if (!confirm('Kosongkan semua isi keranjang?')) { e.preventDefault(); }
             });
         });
 
