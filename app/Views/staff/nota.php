@@ -1,8 +1,9 @@
 <?php
 /**
- * Nota pesanan siap cetak (Staff\Pesanan::nota).
- * Halaman berdiri sendiri tanpa layout dan tanpa CDN, supaya hasil cetaknya bersih.
- * Data: $trx (dengan pelanggan dan kasir), $detail.
+ * Nota pesanan siap cetak (Staff\Pesanan::nota dan Pesanan::nota untuk pelanggan).
+ * Halaman berdiri sendiri tanpa layout, supaya hasil cetaknya bersih. Selalu terang karena untuk dicetak.
+ * Data: $trx (dengan pelanggan dan kasir), $detail, $kembali. $scan hanya dikirim dari halaman staf.
+ * Kode QR di bawah nota berisi kode transaksi, dibaca di halaman Scan Nota.
  */
 $rupiah   = static fn ($n) => 'Rp ' . number_format((float) $n, 0, ',', '.');
 $ambil    = ($trx['metode'] ?? 'antar') === 'ambil';
@@ -10,6 +11,7 @@ $ongkir   = (float) ($trx['ongkir'] ?? 0);
 $subtotal = (float) $trx['total'] - $ongkir;
 $uang     = $trx['uang_disiapkan'] ?? null;
 $status   = $trx['status'] === 'batal' ? 'DIBATALKAN' : status_label($trx['status'], $trx['metode'] ?? null);
+$scan     = $scan ?? null;
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -17,10 +19,12 @@ $status   = $trx['status'] === 'batal' ? 'DIBATALKAN' : status_label($trx['statu
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Nota <?= esc($trx['kode_transaksi']) ?> - Jaya Store</title>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <style>
         * { box-sizing: border-box; }
-        body { margin: 0; background: #f3f4f6; font: 13px/1.45 "Courier New", monospace; color: #111; }
-        .nota { width: 80mm; max-width: 100%; margin: 24px auto; background: #fff; padding: 16px 14px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+        body { margin: 0; background: #FBF8F2; font: 13px/1.45 "Courier New", monospace; color: #111; }
+        .nota { width: 80mm; max-width: calc(100% - 24px); margin: 0 auto 24px; background: #fff; padding: 16px 14px; border: 1px solid #CBD3DD; }
         .tengah { text-align: center; }
         h1 { font-size: 18px; margin: 0; }
         .kecil { font-size: 11px; }
@@ -31,14 +35,24 @@ $status   = $trx['status'] === 'batal' ? 'DIBATALKAN' : status_label($trx['statu
         .tebal td { font-weight: bold; font-size: 15px; }
         .batal { text-align: center; border: 2px solid #b91c1c; color: #b91c1c; font-weight: bold; padding: 4px; margin: 8px 0; }
         .kode { text-align: center; font-size: 16px; font-weight: bold; letter-spacing: 2px; border: 1px dashed #111; padding: 4px; margin: 6px 0; }
-        .aksi { text-align: center; margin: 16px auto; }
-        .aksi button, .aksi a { font: 14px system-ui, sans-serif; padding: 8px 16px; margin: 0 4px; border-radius: 6px; cursor: pointer; text-decoration: none; }
-        .aksi button { background: #15803D; color: #fff; border: 0; }
-        .aksi a { border: 1px solid #9ca3af; color: #111; background: #fff; }
+        .qr-nota { text-align: center; padding: 6px 0 2px; }
+        .qr-nota .qr { width: 132px; height: 132px; margin: 0 auto; }
+        .qr-nota .qr svg { width: 100%; height: 100%; display: block; }
+        .qr-nota .no { font-weight: bold; letter-spacing: 2px; font-size: 12px; margin-top: 2px; }
+
+        /* Tombol di layar (tidak ikut tercetak) */
+        .aksi { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 20px auto 18px; padding: 0 12px; }
+        .aksi button, .aksi a {
+            display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; cursor: pointer; text-decoration: none;
+            font: 800 14px Archivo, system-ui, sans-serif; color: #0B0B0B; background: #fff; border: 2.5px solid #0B0B0B; border-radius: 999px;
+        }
+        .aksi button { background: #FFD21F; }
+        .aksi .bi { font-size: 15px; }
         @media print {
             @page { margin: 6mm; }
             body { background: #fff; }
-            .nota { margin: 0 auto; box-shadow: none; }
+            .nota { margin: 0 auto; border: 0; max-width: 100%; }
+            .qr-nota .qr svg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .aksi { display: none; }
         }
     </style>
@@ -46,8 +60,20 @@ $status   = $trx['status'] === 'batal' ? 'DIBATALKAN' : status_label($trx['statu
 <body>
 
 <div class="aksi">
-    <button type="button" onclick="window.print()">Cetak nota</button>
-    <a href="<?= site_url('staff/pesanan/' . $trx['id']) ?>">Kembali</a>
+    <button type="button" onclick="window.print()">
+        <i class="bi bi-printer" aria-hidden="true"></i>
+        Cetak nota
+    </button>
+    <?php if ($scan): ?>
+        <a href="<?= esc($scan) ?>">
+            <i class="bi bi-qr-code-scan" aria-hidden="true"></i>
+            Buka halaman scan
+        </a>
+    <?php endif; ?>
+    <a href="<?= esc($kembali ?? site_url('/')) ?>">
+        <i class="bi bi-chevron-left" aria-hidden="true"></i>
+        Kembali
+    </a>
 </div>
 
 <div class="nota">
@@ -108,8 +134,17 @@ $status   = $trx['status'] === 'batal' ? 'DIBATALKAN' : status_label($trx['statu
         <div class="kode"><?= esc($trx['kode_pengambilan']) ?></div>
     <?php endif; ?>
     <hr>
+    <div class="qr-nota">
+        <div class="qr" data-qr="<?= esc($trx['kode_transaksi'], 'attr') ?>"></div>
+        <div class="no"><?= esc($trx['kode_transaksi']) ?></div>
+        <div class="kecil">Scan untuk membuka pesanan</div>
+    </div>
+    <hr>
     <div class="tengah kecil">Terima kasih sudah berbelanja<br>di Jaya Store</div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"></script>
+<script src="<?= base_url('js/qr.js') ?>"></script>
 
 </body>
 </html>

@@ -24,6 +24,7 @@ $routes->group('', ['filter' => 'auth:pelanggan'], function ($routes) {
     $routes->post('keranjang/checkout', 'Keranjang::checkout');
     $routes->get('pesanan', 'Pesanan::index');
     $routes->get('pesanan/(:num)', 'Pesanan::detail/$1');
+    $routes->get('pesanan/nota/(:num)', 'Pesanan::nota/$1');
 });
 
 // Dashboard: admin, kasir, dan pemilik toko
@@ -41,6 +42,11 @@ $routes->group('staff', ['filter' => 'auth:admin,kasir'], function ($routes) {
     $routes->post('pesanan/siap/(:num)', 'Staff\Pesanan::siap/$1');
     $routes->post('pesanan/selesai/(:num)', 'Staff\Pesanan::selesai/$1');
     $routes->post('pesanan/batal/(:num)', 'Staff\Pesanan::batal/$1');
+
+    // Scan kode QR di nota atau di HP pelanggan
+    $routes->get('scan', 'Staff\Pesanan::scan');
+    $routes->get('scan/cari', 'Staff\Pesanan::cari');
+    $routes->get('scan/buka', 'Staff\Pesanan::buka');
 });
 
 // Admin

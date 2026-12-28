@@ -1,94 +1,5 @@
 <?= $this->extend('layouts/main') ?>
 
-<?= $this->section('styles') ?>
-<style>
-    /* Kotak pencarian */
-    .cari-bar .input-group-text { background: #fff; color: #6B7280; }
-
-    /* Chip filter */
-    .chip {
-        border: 1px solid #CFE0CF;
-        background: #fff;
-        color: var(--jaya-ink);
-        font-weight: 600;
-        font-size: .9rem;
-        padding: .35rem .9rem;
-        border-radius: 999px;
-    }
-    .chip:hover { background: var(--jaya-green-soft); }
-    .chip.active { background: var(--jaya-green); border-color: var(--jaya-green); color: #fff; }
-    .chip:focus-visible { outline: 3px solid rgba(21, 128, 61, .35); outline-offset: 2px; }
-
-    /* Kartu produk */
-    .produk-card { border-radius: .8rem; }
-    .produk-foto {
-        position: relative;
-        aspect-ratio: 4 / 3;
-        display: grid;
-        place-items: center;
-        background: var(--jaya-green-soft);
-        color: #86B997;
-        font-size: 3.5rem;
-    }
-    .produk-foto img { width: 100%; height: 100%; object-fit: cover; }
-    .produk-foto.is-habis { filter: grayscale(1); opacity: .6; }
-
-    .badge-stok {
-        position: absolute; top: .6rem; left: .6rem;
-        font-size: .75rem; font-weight: 700;
-        padding: .3rem .6rem; border-radius: 999px;
-    }
-    .badge-stok.ok  { background: #DCFCE7; color: #166534; }
-    .badge-stok.low { background: #FEF3C7; color: #92400E; }
-    .badge-stok.out { background: #E5E7EB; color: #4B5563; }
-
-    .produk-nama {
-        min-height: 2.6em;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-    }
-    .produk-harga { font-size: 1.2rem; font-weight: 800; color: var(--jaya-green-dark); }
-    .produk-harga small { font-size: .8rem; font-weight: 500; color: #6B7280; }
-    .produk-stok { font-size: .85rem; color: #6B7280; }
-    .produk-stok.low { color: #B45309; font-weight: 600; }
-    .produk-stok.out { color: #9CA3AF; }
-
-    /* Pilih jumlah: produk dipilih dulu, lalu dimasukkan ke keranjang sekaligus */
-    .qty .form-control { text-align: center; font-weight: 700; -moz-appearance: textfield; padding-left: 0; padding-right: 0; }
-    .qty .form-control::-webkit-outer-spin-button,
-    .qty .form-control::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-    .qty .btn { width: 2.2rem; font-weight: 800; padding-left: 0; padding-right: 0; }
-    .pilih .subtotal { font-size: .85rem; font-weight: 700; white-space: nowrap; }
-    .pilih .subtotal.maks { font-size: .75rem; color: #9A5B00; white-space: normal; line-height: 1.2; }
-    .btn.btn-batal { --bs-btn-bg: #fff; --bs-btn-hover-bg: #FFF1F2; --bs-btn-active-bg: #FFE4E6;
-                     background: #fff; color: #B3123F; padding: .15rem .55rem; font-size: .8rem; flex: none; }
-    .chip-keranjang { display: inline-flex; align-items: center; gap: .25rem; padding: .15rem .55rem;
-                      border: 2px solid #0B0B0B; border-radius: 7px; background: #3FCB57; color: #0B0B0B;
-                      font-size: .75rem; font-weight: 800; }
-    .produk-card.dipilih { outline: 3px solid var(--jaya-green); outline-offset: 2px; }
-
-    /* Bar di bawah layar: pilihan yang belum masuk keranjang, atau ringkasan keranjang */
-    .bar-keranjang { position: fixed; left: 0; right: 0; bottom: 16px; z-index: 1030; padding: 0 16px; pointer-events: none; }
-    .bar-keranjang > * { pointer-events: auto; max-width: 720px; margin: 0 auto; }
-    .bar-keranjang > .btn { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-    .bar-keranjang .baru { display: block; font-size: .8rem; font-weight: 600; }
-    .bar-pilihan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem;
-                   background: #fff; border-radius: .8rem; padding: .7rem .9rem; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
-    .bar-pilihan .label { display: block; font-size: .8rem; color: #6B7280; }
-    .ruang-bar { height: 100px; }
-    .produk-item { scroll-margin-top: 90px; }   /* kartu tidak tertutup navbar saat kembali ke #produk-ID */
-    @media (max-width: 575.98px) {
-        .bar-keranjang > .btn { font-size: 1rem; padding: .55rem .9rem; }
-        .bar-pilihan .tombol { display: flex; gap: .5rem; width: 100%; }
-        .bar-pilihan .tombol .btn { flex: 1; }
-        .ruang-bar { height: 140px; }
-    }
-</style>
-<?= $this->endSection() ?>
-
 <?= $this->section('content') ?>
 <?php
 /**
@@ -97,35 +8,17 @@
  * @var array  $keranjang  isi keranjang di session: [produk_id => jumlah]
  * @var array  $ringkas    ['jumlah' => total barang, 'total' => total harga]
  */
+helper('produk');
 $keranjang = $keranjang ?? [];
 $ringkas   = $ringkas ?? ['jumlah' => 0, 'total' => 0];
-$boleh = ! session()->get('logged_in') || session()->get('role') === 'pelanggan';
+$login = (bool) session()->get('logged_in');
+$boleh = ! $login || session()->get('role') === 'pelanggan';
 $staf  = session()->get('role') === 'admin'; // tombol kelola produk hanya untuk admin
 $cari  = $cari ?? '';
+$rp    = static fn ($n): string => 'Rp ' . number_format((float) $n, 0, ',', '.');
 
 // Stok dianggap "menipis" jika sisa sebanyak ini atau kurang
 $batasMenipis = config('Toko')->batasStokMenipis;
-
-// Ikon placeholder berdasarkan kata di nama produk (dipakai bila belum ada foto)
-$ikon = static function (string $nama): string {
-    $peta = [
-        'beras'  => 'bi-basket2-fill',
-        'tepung' => 'bi-basket2-fill',
-        'minyak' => 'bi-droplet-fill',
-        'telur'  => 'bi-egg-fill',
-        'kopi'   => 'bi-cup-hot-fill',
-        'susu'   => 'bi-cup-straw',
-        'mie'    => 'bi-cup-hot-fill',
-        'gula'   => 'bi-cookie',
-    ];
-    $n = strtolower($nama);
-    foreach ($peta as $kata => $kelas) {
-        if (str_contains($n, $kata)) {
-            return $kelas;
-        }
-    }
-    return 'bi-box-seam-fill';
-};
 
 // Chip kategori muncul otomatis jika produk punya kategori
 $daftarKategori = [];
@@ -135,23 +28,30 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
 }
 ?>
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h3 mb-0">Daftar Produk Sembako</h1>
-    <?php if ($staf): ?>
-        <div class="d-flex flex-wrap gap-2">
-            <a class="btn btn-outline-success" href="<?= site_url('admin/kategori') ?>"><i class="bi bi-tags me-1"></i>Kelola kategori</a>
-            <a class="btn btn-outline-success" href="<?= site_url('admin/produk') ?>"><i class="bi bi-box-seam me-1"></i>Kelola produk</a>
-            <a class="btn btn-success" href="<?= site_url('admin/produk/tambah') ?>"><i class="bi bi-plus-lg me-1"></i>Tambah produk</a>
-        </div>
-    <?php endif; ?>
-</div>
-
-<form method="get" class="cari-bar mb-3">
-    <div class="input-group input-group-lg">
-        <span class="input-group-text"><i class="bi bi-search"></i></span>
-        <input type="text" name="cari" value="<?= esc($cari) ?>" class="form-control" placeholder="Cari produk, misalnya beras atau minyak" aria-label="Cari produk">
-        <button class="btn btn-success px-4" type="submit">Cari</button>
+<?php if (! $login): ?>
+    <div class="banner-tamu mb-3">
+        <h1 class="judul-hal mb-1">Daftar Produk Sembako</h1>
+        <p class="mb-3">Masuk dulu untuk memesan. Lihat harga dan stok tetap bisa.</p>
+        <a class="btn btn-gelap btn-sm" href="<?= site_url('login') ?>">Masuk atau daftar</a>
     </div>
+<?php else: ?>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="judul-hal">Daftar Produk Sembako</h1>
+        <?php if ($staf): ?>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-secondary" href="<?= site_url('admin/produk') ?>"><i class="bi bi-box-seam me-1"></i>Kelola produk</a>
+                <a class="btn btn-success" href="<?= site_url('admin/produk/tambah') ?>"><i class="bi bi-plus-lg me-1"></i>Tambah produk</a>
+            </div>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
+
+<form method="get" class="cari mb-3" role="search">
+    <div class="cari-isi">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input type="search" name="cari" value="<?= esc($cari) ?>" class="form-control" placeholder="Cari beras, minyak, kopi…" aria-label="Cari produk">
+    </div>
+    <button class="btn btn-success" type="submit">Cari</button>
 </form>
 
 <?php if ($cari !== ''): ?>
@@ -162,7 +62,7 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
 <?php endif; ?>
 
 <?php if (! empty($produk)): ?>
-    <div class="d-flex flex-wrap gap-2 mb-4" role="group" aria-label="Filter produk">
+    <div class="chip-baris mb-3" role="group" aria-label="Filter produk">
         <?php if ($daftarKategori): ?>
             <button type="button" class="chip active" data-kategori-chip="all" aria-pressed="true">Semua</button>
             <?php foreach ($daftarKategori as $k): ?>
@@ -170,7 +70,7 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
             <?php endforeach; ?>
         <?php endif; ?>
         <button type="button" class="chip" id="chipTersedia" aria-pressed="false">
-            <i class="bi bi-check2-circle me-1"></i>Tersedia saja
+            <i class="bi bi-check2"></i><span>Tersedia<span class="d-none d-sm-inline"> saja</span></span>
         </button>
     </div>
 <?php endif; ?>
@@ -182,90 +82,80 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
                 <i class="bi bi-search fs-1 text-muted"></i>
                 <h2 class="h5 mt-3">Produk tidak ditemukan</h2>
                 <p class="text-muted mb-3">Coba kata kunci lain, misalnya nama yang lebih singkat.</p>
-                <a class="btn btn-outline-success" href="<?= site_url('/') ?>">Lihat semua produk</a>
+                <a class="btn btn-outline-secondary" href="<?= site_url('/') ?>">Lihat semua produk</a>
             </div>
         </div>
     <?php endif; ?>
 
     <?php foreach ($produk as $p): ?>
         <?php
+        $id    = (int) $p['id'];
         $stok  = (int) $p['stok'];
         $habis = $stok < 1;
-        if ($habis) {
-            $badgeKelas = 'out';
-            $badgeTeks  = 'Habis';
-        } elseif ($stok <= $batasMenipis) {
-            $badgeKelas = 'low';
-            $badgeTeks  = 'Sisa ' . $stok;
-        } else {
-            $badgeKelas = 'ok';
-            $badgeTeks  = 'Tersedia';
-        }
+        $sisa  = ! $habis && $stok <= $batasMenipis;
+        $pil   = $habis ? ['pil-habis', 'Habis'] : ($sisa ? ['pil-sisa', 'Sisa ' . $stok] : ['pil-ada', 'Tersedia']);
+        $diKeranjang = (int) ($keranjang[$id] ?? 0);
+        $bisaTambah  = max(0, $stok - $diKeranjang);
+        $tandaKeranjang = $diKeranjang > 0
+            ? '<span class="pil pil-ok"><i class="bi bi-check-lg"></i>' . $diKeranjang . ' di keranjang</span>'
+            : '';
         ?>
-        <div class="col-6 col-md-4 col-lg-3 produk-item" id="produk-<?= (int) $p['id'] ?>"
-             data-stok="<?= $stok ?>"
-             data-kategori="<?= esc($p['kategori'] ?? '') ?>">
-            <article class="card produk-card h-100 border-0 shadow-sm overflow-hidden">
-                <div class="produk-foto <?= $habis ? 'is-habis' : '' ?>">
-                    <?php if (! empty($p['gambar'])): ?>
-                        <img src="<?= base_url('uploads/produk/' . $p['gambar']) ?>" alt="<?= esc($p['nama']) ?>" loading="lazy">
-                    <?php else: ?>
-                        <i class="bi <?= $ikon($p['nama']) ?>" aria-hidden="true"></i>
-                    <?php endif; ?>
-                    <span class="badge-stok <?= $badgeKelas ?>"><?= $badgeTeks ?></span>
+        <div class="col-12 col-md-4 col-lg-3 produk-item" id="produk-<?= $id ?>"
+             data-stok="<?= $stok ?>" data-kategori="<?= esc($p['kategori'] ?? '') ?>">
+            <article class="card produk-card h-100 d-flex flex-column">
+                <div class="produk-atas">
+                    <div class="produk-foto tile <?= $habis ? 'habis' : produk_warna($id) ?>">
+                        <?= produk_gambar($p) ?>
+                        <span class="pil <?= $pil[0] ?> d-none d-md-inline-flex"><?= $pil[1] ?></span>
+                    </div>
+                    <div class="produk-info">
+                        <h2 class="produk-nama"><?= esc($p['nama']) ?></h2>
+                        <p class="produk-harga"><?= $rp($p['harga']) ?> <small>/ <?= esc($p['satuan']) ?></small></p>
+                        <p class="produk-stok <?= $sisa ? 'sisa' : '' ?>">
+                            <span class="pil <?= $pil[0] ?> d-md-none"><?= $pil[1] ?></span>
+                            <span>Stok<span class="d-none d-md-inline">:</span> <?= $stok ?> <?= esc($p['satuan']) ?></span>
+                        </p>
+                    </div>
                 </div>
 
-                <div class="card-body d-flex flex-column">
-                    <h2 class="h6 produk-nama"><?= esc($p['nama']) ?></h2>
-                    <p class="produk-harga mb-1">
-                        Rp <?= number_format((float) $p['harga'], 0, ',', '.') ?>
-                        <small>/ <?= esc($p['satuan']) ?></small>
-                    </p>
-                    <p class="produk-stok <?= $badgeKelas ?> mb-3">
-                        <i class="bi bi-box-seam me-1" aria-hidden="true"></i>Stok: <?= $stok ?> <?= esc($p['satuan']) ?>
-                    </p>
-
+                <div class="produk-aksi">
                     <?php if ($staf): ?>
-                        <a href="<?= site_url('admin/produk/edit/' . $p['id']) ?>" class="btn btn-outline-success btn-sm mt-auto">
+                        <a href="<?= site_url('admin/produk/edit/' . $id) ?>" class="btn btn-outline-secondary btn-sm w-100">
                             <i class="bi bi-pencil me-1"></i>Ubah produk
                         </a>
                     <?php elseif ($habis): ?>
-                        <button class="btn btn-secondary btn-sm mt-auto" disabled>Stok habis</button>
-                    <?php elseif ($boleh):
-                        $diKeranjang = (int) ($keranjang[$p['id']] ?? 0);
-                        $sisa        = max(0, $stok - $diKeranjang); ?>
-                        <?php if ($sisa < 1): ?>
-                            <div class="mt-auto">
-                                <a href="<?= site_url('keranjang') ?>" class="btn btn-outline-secondary btn-sm w-100" data-penuh="<?= (int) $p['id'] ?>">
-                                    Semua stok sudah di keranjang
-                                </a>
-                                <div class="mt-2"><span class="chip-keranjang"><i class="bi bi-check-lg"></i><?= $diKeranjang ?> di keranjang</span></div>
-                            </div>
-                        <?php else: ?>
-                            <div class="pilih mt-auto" data-id="<?= (int) $p['id'] ?>" data-max="<?= $sisa ?>" data-harga="<?= (float) $p['harga'] ?>">
-                                <button type="button" class="btn <?= $diKeranjang > 0 ? 'btn-outline-secondary' : 'btn-success' ?> btn-sm w-100 js-mulai">
+                        <button class="btn btn-sm w-100" disabled>Stok habis</button>
+                    <?php elseif ($boleh && $bisaTambah < 1): ?>
+                        <div class="baris-keranjang">
+                            <a href="<?= site_url('keranjang') ?>" class="btn btn-outline-secondary btn-sm btn-utama" data-penuh="<?= $id ?>">Stok sudah di keranjang</a>
+                            <div class="mt-md-2"><?= $tandaKeranjang ?></div>
+                        </div>
+                    <?php elseif ($boleh): ?>
+                        <div class="pilih" data-id="<?= $id ?>" data-max="<?= $bisaTambah ?>" data-harga="<?= (float) $p['harga'] ?>">
+                            <div class="baris-keranjang js-mulai-wadah">
+                                <button type="button" class="btn btn-sm btn-utama js-mulai <?= $diKeranjang > 0 ? 'btn-outline-secondary' : 'btn-success' ?>">
                                     <i class="bi bi-plus-lg me-1"></i><?= $diKeranjang > 0 ? 'Tambah lagi' : 'Tambah' ?>
                                 </button>
-                                <div class="js-atur d-none">
-                                    <div class="input-group input-group-sm qty">
-                                        <button type="button" class="btn btn-outline-secondary js-kurang"
-                                                aria-label="Kurangi jumlah <?= esc($p['nama'], 'attr') ?>">&minus;</button>
-                                        <input type="number" class="form-control js-jumlah" value="1" min="0" max="<?= $sisa ?>"
-                                               inputmode="numeric" aria-label="Jumlah <?= esc($p['nama'], 'attr') ?>">
-                                        <button type="button" class="btn btn-outline-secondary js-tambah"
-                                                aria-label="Tambah jumlah <?= esc($p['nama'], 'attr') ?>">+</button>
-                                    </div>
-                                    <div class="d-flex justify-content-between align-items-center gap-2 mt-2">
-                                        <span class="subtotal js-subtotal"></span>
-                                        <button type="button" class="btn btn-sm btn-batal js-batal text-nowrap"
-                                                aria-label="Batal pilih <?= esc($p['nama'], 'attr') ?>"><i class="bi bi-x-lg"></i><span class="d-none d-sm-inline ms-1">Batal</span></button>
-                                    </div>
-                                </div>
-                                <?php if ($diKeranjang > 0): ?>
-                                    <div class="mt-2"><span class="chip-keranjang"><i class="bi bi-check-lg"></i><?= $diKeranjang ?> di keranjang</span></div>
-                                <?php endif; ?>
+                                <?php if ($tandaKeranjang): ?><div class="mt-md-2"><?= $tandaKeranjang ?></div><?php endif; ?>
                             </div>
-                        <?php endif; ?>
+                            <div class="js-atur d-none">
+                                <div class="atur-baris">
+                                    <div class="stepper">
+                                        <button type="button" class="stepper-btn js-kurang" aria-label="Kurangi jumlah <?= esc($p['nama'], 'attr') ?>"><i class="bi bi-dash-lg"></i></button>
+                                        <input type="number" class="stepper-input js-jumlah" value="1" min="0" max="<?= $bisaTambah ?>"
+                                               inputmode="numeric" aria-label="Jumlah <?= esc($p['nama'], 'attr') ?>">
+                                        <button type="button" class="stepper-btn js-tambah" aria-label="Tambah jumlah <?= esc($p['nama'], 'attr') ?>"><i class="bi bi-plus-lg"></i></button>
+                                    </div>
+                                    <div class="atur-info">
+                                        <span class="atur-label d-md-none">Subtotal</span>
+                                        <span class="subtotal js-subtotal"></span>
+                                    </div>
+                                    <button type="button" class="btn btn-batal js-batal text-nowrap" aria-label="Batal pilih <?= esc($p['nama'], 'attr') ?>">
+                                        <i class="bi bi-x-lg me-1"></i>Batal
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                     <?php endif; ?>
                 </div>
             </article>
@@ -302,7 +192,7 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
                     <i class="bi bi-x-lg me-1"></i>Batal<span class="d-none d-sm-inline"> semua</span>
                 </button>
                 <button type="submit" form="formPilihan" class="btn btn-success" id="kirimPilihan">
-                    <i class="bi bi-cart-plus me-1"></i><span class="d-none d-sm-inline">Masukkan ke keranjang</span><span class="d-sm-none">Masukkan</span>
+                    <i class="bi bi-bag me-1"></i><span class="d-none d-sm-inline">Masukkan ke keranjang</span><span class="d-sm-none">Masukkan</span>
                 </button>
             </div>
         </div>
@@ -316,7 +206,7 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
                 <?php if (session()->getFlashdata('ditambah')): ?>
                     <span class="baru"><i class="bi bi-check-circle-fill me-1"></i><?= esc(session()->getFlashdata('ditambah')) ?></span>
                 <?php endif; ?>
-                <span class="text-nowrap"><?= (int) $ringkas['jumlah'] ?> barang · Rp <?= number_format((float) $ringkas['total'], 0, ',', '.') ?></span>
+                <span class="text-nowrap"><?= (int) $ringkas['jumlah'] ?> barang · <?= $rp($ringkas['total']) ?></span>
             </span>
             <span class="text-nowrap"><span class="d-none d-sm-inline">Lihat </span>keranjang <i class="bi bi-arrow-right"></i></span>
         </a>
@@ -422,7 +312,7 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
             Object.keys(kotak).forEach(function (id) {
                 var el = kotak[id];
                 var p  = pilihan[id];
-                el.querySelector('.js-mulai').classList.toggle('d-none', !!p);
+                el.querySelector('.js-mulai-wadah').classList.toggle('d-none', !!p);
                 el.querySelector('.js-atur').classList.toggle('d-none', !p);
                 el.closest('.produk-card').classList.toggle('dipilih', !!p);
                 if (p) {
@@ -432,6 +322,7 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
                     el.querySelector('.js-tambah').disabled = maks;
                     sub.textContent = maks ? 'Maks. ' + el.dataset.max + ', sesuai stok' : rupiah(p.n * p.harga);
                     sub.classList.toggle('maks', maks);
+                    el.classList.toggle('di-maks', maks);
                 }
             });
 
