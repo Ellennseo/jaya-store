@@ -16,10 +16,23 @@ class Katalog extends BaseController
             $model->like('produk.nama', $cari);
         }
 
+        // Ringkasan keranjang untuk bar "Lihat keranjang" di bawah layar
+        $keranjang = session()->get('keranjang') ?? [];
+        $ringkas   = ['jumlah' => 0, 'total' => 0.0];
+        if ($keranjang) {
+            // model(..., false) = objek baru, supaya tidak tercampur dengan query katalog di atas
+            foreach (model(ProdukModel::class, false)->whereIn('id', array_keys($keranjang))->findAll() as $p) {
+                $ringkas['jumlah'] += (int) $keranjang[$p['id']];
+                $ringkas['total']  += (int) $keranjang[$p['id']] * (float) $p['harga'];
+            }
+        }
+
         return view('katalog', [
-            'judul'  => 'Katalog',
-            'produk' => $model->orderBy('produk.nama')->findAll(),
-            'cari'   => $cari,
+            'judul'     => 'Katalog',
+            'produk'    => $model->orderBy('produk.nama')->findAll(),
+            'cari'      => $cari,
+            'keranjang' => $keranjang,
+            'ringkas'   => $ringkas,
         ]);
     }
 }

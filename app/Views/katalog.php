@@ -55,6 +55,23 @@
     .produk-stok { font-size: .85rem; color: #6B7280; }
     .produk-stok.low { color: #B45309; font-weight: 600; }
     .produk-stok.out { color: #9CA3AF; }
+
+    /* Pilihan jumlah sebelum masuk keranjang */
+    .qty .form-control { text-align: center; font-weight: 700; -moz-appearance: textfield; }
+    .qty .form-control::-webkit-outer-spin-button,
+    .qty .form-control::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .qty .btn { width: 2.4rem; font-weight: 800; }
+    .di-keranjang { font-size: .8rem; color: #6B7280; }
+
+    /* Bar ringkasan keranjang di bawah layar */
+    .bar-keranjang { position: fixed; left: 0; right: 0; bottom: 16px; z-index: 1030; padding: 0 16px; pointer-events: none; }
+    .bar-keranjang .btn { pointer-events: auto; max-width: 720px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+    .bar-keranjang .baru { display: block; font-size: .8rem; font-weight: 600; }
+    .ruang-bar { height: 90px; }
+    .produk-item { scroll-margin-top: 90px; }   /* kartu tidak tertutup navbar saat kembali ke #produk-ID */
+    @media (max-width: 575.98px) {
+        .bar-keranjang .btn { font-size: 1rem; padding: .55rem .9rem; }
+    }
 </style>
 <?= $this->endSection() ?>
 
@@ -63,7 +80,11 @@
 /**
  * @var array  $produk
  * @var string $cari
+ * @var array  $keranjang  isi keranjang di session: [produk_id => jumlah]
+ * @var array  $ringkas    ['jumlah' => total barang, 'total' => total harga]
  */
+$keranjang = $keranjang ?? [];
+$ringkas   = $ringkas ?? ['jumlah' => 0, 'total' => 0];
 $boleh = ! session()->get('logged_in') || session()->get('role') === 'pelanggan';
 $staf  = session()->get('role') === 'admin'; // tombol kelola produk hanya untuk admin
 $cari  = $cari ?? '';
@@ -167,7 +188,7 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
             $badgeTeks  = 'Tersedia';
         }
         ?>
-        <div class="col-6 col-md-4 col-lg-3 produk-item"
+        <div class="col-6 col-md-4 col-lg-3 produk-item" id="produk-<?= (int) $p['id'] ?>"
              data-stok="<?= $stok ?>"
              data-kategori="<?= esc($p['kategori'] ?? '') ?>">
             <article class="card produk-card h-100 border-0 shadow-sm overflow-hidden">
@@ -196,10 +217,32 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
                         </a>
                     <?php elseif ($habis): ?>
                         <button class="btn btn-secondary btn-sm mt-auto" disabled>Stok habis</button>
-                    <?php elseif ($boleh): ?>
-                        <a href="<?= site_url('keranjang/tambah/' . $p['id']) ?>" class="btn btn-success btn-sm mt-auto">
-                            <i class="bi bi-cart-plus me-1"></i>Tambah ke keranjang
-                        </a>
+                    <?php elseif ($boleh):
+                        $diKeranjang = (int) ($keranjang[$p['id']] ?? 0);
+                        $sisa        = max(0, $stok - $diKeranjang); ?>
+                        <?php if ($sisa < 1): ?>
+                            <a href="<?= site_url('keranjang') ?>" class="btn btn-outline-secondary btn-sm mt-auto">
+                                Semua stok sudah di keranjang
+                            </a>
+                        <?php else: ?>
+                            <form method="post" action="<?= site_url('keranjang/tambah/' . $p['id']) ?>" class="mt-auto">
+                                <?= csrf_field() ?>
+                                <div class="input-group input-group-sm qty mb-2">
+                                    <button type="button" class="btn btn-outline-secondary" data-qty="-1"
+                                            aria-label="Kurangi jumlah <?= esc($p['nama'], 'attr') ?>">&minus;</button>
+                                    <input type="number" name="jumlah" class="form-control" value="1" min="1" max="<?= $sisa ?>"
+                                           inputmode="numeric" aria-label="Jumlah <?= esc($p['nama'], 'attr') ?>">
+                                    <button type="button" class="btn btn-outline-secondary" data-qty="1"
+                                            aria-label="Tambah jumlah <?= esc($p['nama'], 'attr') ?>">+</button>
+                                </div>
+                                <button type="submit" class="btn btn-success btn-sm w-100">
+                                    <i class="bi bi-cart-plus me-1"></i><span class="d-none d-sm-inline">Tambah ke keranjang</span><span class="d-sm-none">Tambah</span>
+                                </button>
+                                <?php if ($diKeranjang > 0): ?>
+                                    <p class="di-keranjang text-center mt-1 mb-0">Di keranjang: <?= $diKeranjang ?> <?= esc($p['satuan']) ?></p>
+                                <?php endif; ?>
+                            </form>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </div>
             </article>
@@ -214,6 +257,21 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
         </div>
     </div>
 </div>
+
+<?php if ($ringkas['jumlah'] > 0 && session()->get('role') === 'pelanggan'): ?>
+    <div class="ruang-bar" aria-hidden="true"></div>
+    <div class="bar-keranjang">
+        <a href="<?= site_url('keranjang') ?>" class="btn btn-success btn-lg" role="status">
+            <span>
+                <?php if (session()->getFlashdata('ditambah')): ?>
+                    <span class="baru"><i class="bi bi-check-circle-fill me-1"></i><?= esc(session()->getFlashdata('ditambah')) ?></span>
+                <?php endif; ?>
+                <span class="text-nowrap"><?= (int) $ringkas['jumlah'] ?> barang · Rp <?= number_format((float) $ringkas['total'], 0, ',', '.') ?></span>
+            </span>
+            <span class="text-nowrap"><span class="d-none d-sm-inline">Lihat </span>keranjang <i class="bi bi-arrow-right"></i></span>
+        </a>
+    </div>
+<?php endif; ?>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
@@ -259,6 +317,26 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
                 terapkan();
             });
         }
+    })();
+
+    // Tombol - dan + untuk memilih jumlah, dijaga antara 1 dan sisa stok
+    (function () {
+        function batasi(input) {
+            var min = Number(input.min) || 1;
+            var max = Number(input.max) || min;
+            var n   = Math.round(Number(input.value) || min);
+            input.value = Math.min(max, Math.max(min, n));
+        }
+        document.querySelectorAll('.qty').forEach(function (grup) {
+            var input = grup.querySelector('input');
+            grup.querySelectorAll('[data-qty]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    input.value = (Number(input.value) || 0) + Number(btn.dataset.qty);
+                    batasi(input);
+                });
+            });
+            input.addEventListener('change', function () { batasi(input); });
+        });
     })();
 </script>
 <?= $this->endSection() ?>
