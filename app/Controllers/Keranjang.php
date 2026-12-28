@@ -33,21 +33,104 @@ class Keranjang extends BaseController
         return view('keranjang', ['judul' => 'Keranjang', 'items' => $items, 'total' => $total]);
     }
 
+    /**
+     * Tambah satu produk ke keranjang (POST jumlah).
+     * Katalog sekarang memakai tambahBanyak(); ini tetap ada supaya tautan lama tidak rusak.
+     */
     public function tambah(int $id)
     {
+        $katalog = $this->alamatKatalog();
+        if (! $this->request->is('post')) {
+            return redirect()->to($katalog . '#produk-' . $id);
+        }
+
         $produk = model(ProdukModel::class)->find($id);
         if (! $produk || $produk['stok'] < 1) {
-            return redirect()->to('/')->with('errors', ['Produk tidak tersedia.']);
+            return redirect()->to($katalog)->with('errors', ['Produk tidak tersedia.']);
         }
+
+        $jumlah    = max(1, (int) $this->request->getPost('jumlah'));
         $keranjang = session()->get('keranjang') ?? [];
-        $jumlah    = ($keranjang[$id] ?? 0) + 1;
-        if ($jumlah > $produk['stok']) {
-            return redirect()->to('/')->with('errors', ['Jumlah melebihi stok yang tersedia.']);
+        $sudah     = (int) ($keranjang[$id] ?? 0);
+        $sisa      = (int) $produk['stok'] - $sudah;
+
+        if ($jumlah > $sisa) {
+            $pesan = $sudah > 0
+                ? 'Stok ' . $produk['nama'] . ' tinggal ' . $produk['stok'] . ' dan ' . $sudah . ' sudah ada di keranjang. Paling banyak bisa ditambah ' . max(0, $sisa) . ' lagi.'
+                : 'Stok ' . $produk['nama'] . ' tinggal ' . $produk['stok'] . '.';
+            return redirect()->to($katalog)->with('errors', [$pesan]);
         }
-        $keranjang[$id] = $jumlah;
+
+        $keranjang[$id] = $sudah + $jumlah;
         session()->set('keranjang', $keranjang);
 
-        return redirect()->to('/')->with('success', $produk['nama'] . ' ditambahkan ke keranjang.');
+        return redirect()->to($katalog . '#produk-' . $id)
+            ->with('ditambah', $jumlah . '× ' . $produk['nama'] . ' masuk keranjang');
+    }
+
+    /**
+     * Masukkan beberapa produk sekaligus dari katalog (POST jumlah[produk_id] = jumlah).
+     * Kalau ada satu saja yang melebihi stok, tidak ada yang dimasukkan; pilihan di browser tetap tersimpan
+     * supaya pembeli cukup membetulkan jumlahnya.
+     */
+    public function tambahBanyak()
+    {
+        $katalog = $this->alamatKatalog();
+        if (! $this->request->is('post')) {
+            return redirect()->to($katalog);   // misalnya kembali dari halaman login
+        }
+
+        $pilihan = [];
+        foreach ((array) $this->request->getPost('jumlah') as $id => $n) {
+            if (ctype_digit((string) $id) && (int) $n > 0) {
+                $pilihan[(int) $id] = (int) $n;
+            }
+        }
+        if (! $pilihan) {
+            return redirect()->to($katalog)->with('errors', ['Belum ada produk yang dipilih.']);
+        }
+
+        $produk    = model(ProdukModel::class)->whereIn('id', array_keys($pilihan))->findAll();
+        $keranjang = session()->get('keranjang') ?? [];
+        $masuk     = [];
+        $salah     = [];
+
+        foreach ($produk as $p) {
+            $id    = (int) $p['id'];
+            $sudah = (int) ($keranjang[$id] ?? 0);
+            $sisa  = (int) $p['stok'] - $sudah;
+            if ($pilihan[$id] > $sisa) {
+                $salah[] = $sisa > 0
+                    ? $p['nama'] . ': paling banyak ' . $sisa . ' lagi (stok ' . $p['stok'] . ', di keranjang ' . $sudah . ').'
+                    : $p['nama'] . ': stok habis atau semuanya sudah di keranjang.';
+            } else {
+                $masuk[$id] = $pilihan[$id];
+            }
+        }
+        if (count($produk) < count($pilihan)) {
+            $salah[] = 'Ada produk yang sudah tidak dijual lagi. Muat ulang halaman.';
+        }
+        if ($salah) {
+            return redirect()->to($katalog)->with('errors', $salah);
+        }
+
+        foreach ($masuk as $id => $n) {
+            $keranjang[$id] = (int) ($keranjang[$id] ?? 0) + $n;
+        }
+        session()->set('keranjang', $keranjang);
+
+        return redirect()->to($katalog)
+            ->with('ditambah', count($masuk) . ' produk (' . array_sum($masuk) . ' barang) masuk keranjang');
+    }
+
+    /** Alamat katalog sebelumnya (termasuk kata pencarian), atau beranda kalau tidak diketahui. */
+    private function alamatKatalog(): string
+    {
+        $sebelum = previous_url();
+        $beranda = site_url('/');
+        return (is_string($sebelum) && str_starts_with($sebelum, rtrim($beranda, '/')) && ! str_contains($sebelum, '/keranjang') && ! str_contains($sebelum, '/login'))
+            ? strtok($sebelum, '#')
+            : $beranda;
     }
 
     public function ubah(int $id)

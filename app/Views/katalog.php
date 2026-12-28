@@ -55,6 +55,33 @@
     .produk-stok { font-size: .85rem; color: #6B7280; }
     .produk-stok.low { color: #B45309; font-weight: 600; }
     .produk-stok.out { color: #9CA3AF; }
+
+    /* Pilih jumlah: produk dipilih dulu, lalu dimasukkan ke keranjang sekaligus */
+    .qty .form-control { text-align: center; font-weight: 700; -moz-appearance: textfield; padding-left: 0; padding-right: 0; }
+    .qty .form-control::-webkit-outer-spin-button,
+    .qty .form-control::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .qty .btn { width: 2.2rem; font-weight: 800; padding-left: 0; padding-right: 0; }
+    .pilih .subtotal { font-size: .85rem; font-weight: 700; }
+    .pilih .js-batal { padding: .1rem .5rem; font-size: .8rem; }
+    .di-keranjang { font-size: .8rem; color: #6B7280; }
+    .produk-card.dipilih { outline: 3px solid var(--jaya-green); outline-offset: 2px; }
+
+    /* Bar di bawah layar: pilihan yang belum masuk keranjang, atau ringkasan keranjang */
+    .bar-keranjang { position: fixed; left: 0; right: 0; bottom: 16px; z-index: 1030; padding: 0 16px; pointer-events: none; }
+    .bar-keranjang > * { pointer-events: auto; max-width: 720px; margin: 0 auto; }
+    .bar-keranjang > .btn { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+    .bar-keranjang .baru { display: block; font-size: .8rem; font-weight: 600; }
+    .bar-pilihan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem;
+                   background: #fff; border-radius: .8rem; padding: .7rem .9rem; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+    .bar-pilihan .label { display: block; font-size: .8rem; color: #6B7280; }
+    .ruang-bar { height: 100px; }
+    .produk-item { scroll-margin-top: 90px; }   /* kartu tidak tertutup navbar saat kembali ke #produk-ID */
+    @media (max-width: 575.98px) {
+        .bar-keranjang > .btn { font-size: 1rem; padding: .55rem .9rem; }
+        .bar-pilihan .tombol { display: flex; gap: .5rem; width: 100%; }
+        .bar-pilihan .tombol .btn { flex: 1; }
+        .ruang-bar { height: 140px; }
+    }
 </style>
 <?= $this->endSection() ?>
 
@@ -63,7 +90,11 @@
 /**
  * @var array  $produk
  * @var string $cari
+ * @var array  $keranjang  isi keranjang di session: [produk_id => jumlah]
+ * @var array  $ringkas    ['jumlah' => total barang, 'total' => total harga]
  */
+$keranjang = $keranjang ?? [];
+$ringkas   = $ringkas ?? ['jumlah' => 0, 'total' => 0];
 $boleh = ! session()->get('logged_in') || session()->get('role') === 'pelanggan';
 $staf  = session()->get('role') === 'admin'; // tombol kelola produk hanya untuk admin
 $cari  = $cari ?? '';
@@ -167,7 +198,7 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
             $badgeTeks  = 'Tersedia';
         }
         ?>
-        <div class="col-6 col-md-4 col-lg-3 produk-item"
+        <div class="col-6 col-md-4 col-lg-3 produk-item" id="produk-<?= (int) $p['id'] ?>"
              data-stok="<?= $stok ?>"
              data-kategori="<?= esc($p['kategori'] ?? '') ?>">
             <article class="card produk-card h-100 border-0 shadow-sm overflow-hidden">
@@ -196,10 +227,38 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
                         </a>
                     <?php elseif ($habis): ?>
                         <button class="btn btn-secondary btn-sm mt-auto" disabled>Stok habis</button>
-                    <?php elseif ($boleh): ?>
-                        <a href="<?= site_url('keranjang/tambah/' . $p['id']) ?>" class="btn btn-success btn-sm mt-auto">
-                            <i class="bi bi-cart-plus me-1"></i>Tambah ke keranjang
-                        </a>
+                    <?php elseif ($boleh):
+                        $diKeranjang = (int) ($keranjang[$p['id']] ?? 0);
+                        $sisa        = max(0, $stok - $diKeranjang); ?>
+                        <?php if ($sisa < 1): ?>
+                            <a href="<?= site_url('keranjang') ?>" class="btn btn-outline-secondary btn-sm mt-auto" data-penuh="<?= (int) $p['id'] ?>">
+                                Semua stok sudah di keranjang
+                            </a>
+                        <?php else: ?>
+                            <div class="pilih mt-auto" data-id="<?= (int) $p['id'] ?>" data-max="<?= $sisa ?>" data-harga="<?= (float) $p['harga'] ?>">
+                                <button type="button" class="btn btn-success btn-sm w-100 js-mulai">
+                                    <i class="bi bi-cart-plus me-1"></i>Tambah
+                                </button>
+                                <div class="js-atur d-none">
+                                    <div class="input-group input-group-sm qty">
+                                        <button type="button" class="btn btn-outline-secondary js-kurang"
+                                                aria-label="Kurangi jumlah <?= esc($p['nama'], 'attr') ?>">&minus;</button>
+                                        <input type="number" class="form-control js-jumlah" value="1" min="0" max="<?= $sisa ?>"
+                                               inputmode="numeric" aria-label="Jumlah <?= esc($p['nama'], 'attr') ?>">
+                                        <button type="button" class="btn btn-outline-secondary js-tambah"
+                                                aria-label="Tambah jumlah <?= esc($p['nama'], 'attr') ?>">+</button>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mt-2">
+                                        <span class="subtotal js-subtotal text-nowrap"></span>
+                                        <button type="button" class="btn btn-outline-danger btn-sm js-batal text-nowrap"
+                                                aria-label="Batal pilih <?= esc($p['nama'], 'attr') ?>"><i class="bi bi-x-lg"></i><span class="d-none d-sm-inline ms-1">Batal</span></button>
+                                    </div>
+                                </div>
+                                <?php if ($diKeranjang > 0): ?>
+                                    <p class="di-keranjang text-center mt-1 mb-0">Di keranjang: <?= $diKeranjang ?> <?= esc($p['satuan']) ?></p>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </div>
             </article>
@@ -214,6 +273,48 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
         </div>
     </div>
 </div>
+
+<?php if ($boleh): ?>
+    <!-- Form tersembunyi: isinya (jumlah[id_produk]) diisi oleh script saat tombol "Masukkan ke keranjang" ditekan -->
+    <form id="formPilihan" method="post" action="<?= site_url('keranjang/tambah-banyak') ?>"
+          data-berhasil="<?= session()->getFlashdata('ditambah') ? '1' : '0' ?>">
+        <?= csrf_field() ?>
+        <div id="isiPilihan"></div>
+    </form>
+
+    <div class="ruang-bar" id="ruangBar" aria-hidden="true" <?= $ringkas['jumlah'] > 0 ? '' : 'hidden' ?>></div>
+
+    <div class="bar-keranjang" id="barPilihan" hidden>
+        <div class="bar-pilihan" role="status">
+            <div>
+                <span class="label">Dipilih, belum masuk keranjang</span>
+                <strong id="ringkasPilihan"></strong>
+            </div>
+            <div class="tombol d-flex gap-2">
+                <button type="button" class="btn btn-outline-danger" id="batalSemua">
+                    <i class="bi bi-x-lg me-1"></i>Batal<span class="d-none d-sm-inline"> semua</span>
+                </button>
+                <button type="submit" form="formPilihan" class="btn btn-success" id="kirimPilihan">
+                    <i class="bi bi-cart-plus me-1"></i><span class="d-none d-sm-inline">Masukkan ke keranjang</span><span class="d-sm-none">Masukkan</span>
+                </button>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
+
+<?php if ($ringkas['jumlah'] > 0 && session()->get('role') === 'pelanggan'): ?>
+    <div class="bar-keranjang" id="barKeranjang">
+        <a href="<?= site_url('keranjang') ?>" class="btn btn-success btn-lg" role="status">
+            <span>
+                <?php if (session()->getFlashdata('ditambah')): ?>
+                    <span class="baru"><i class="bi bi-check-circle-fill me-1"></i><?= esc(session()->getFlashdata('ditambah')) ?></span>
+                <?php endif; ?>
+                <span class="text-nowrap"><?= (int) $ringkas['jumlah'] ?> barang · Rp <?= number_format((float) $ringkas['total'], 0, ',', '.') ?></span>
+            </span>
+            <span class="text-nowrap"><span class="d-none d-sm-inline">Lihat </span>keranjang <i class="bi bi-arrow-right"></i></span>
+        </a>
+    </div>
+<?php endif; ?>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
@@ -259,6 +360,115 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
                 terapkan();
             });
         }
+    })();
+
+    // Pilih produk dan jumlahnya dulu, lalu masukkan ke keranjang sekaligus.
+    // Pilihan disimpan di sessionStorage, jadi tidak hilang saat mencari produk lain atau harus login dulu.
+    (function () {
+        var form = document.getElementById('formPilihan');
+        if (!form) { return; }
+
+        var KUNCI = 'jaya-pilihan';
+        var cadangan = {};
+        function baca() {
+            try { return JSON.parse(sessionStorage.getItem(KUNCI)) || {}; } catch (e) { return cadangan; }
+        }
+        function simpan() {
+            cadangan = pilihan;
+            try { sessionStorage.setItem(KUNCI, JSON.stringify(pilihan)); } catch (e) {}
+        }
+
+        var pilihan = baca();                     // { id_produk: { n: jumlah, harga: harga } }
+        if (form.dataset.berhasil === '1') {      // baru saja berhasil masuk keranjang
+            pilihan = {};
+        }
+
+        var kotak = {};
+        document.querySelectorAll('.pilih').forEach(function (el) { kotak[el.dataset.id] = el; });
+        // Produk yang sekarang tidak bisa ditambah lagi dibuang dari pilihan
+        document.querySelectorAll('[data-penuh]').forEach(function (el) { delete pilihan[el.dataset.penuh]; });
+        // Sesuaikan pilihan lama dengan stok dan harga terbaru di halaman ini
+        Object.keys(pilihan).forEach(function (id) {
+            if (kotak[id]) {
+                pilihan[id].n = Math.min(pilihan[id].n, Number(kotak[id].dataset.max));
+                pilihan[id].harga = Number(kotak[id].dataset.harga);
+            }
+        });
+        simpan();
+
+        function rupiah(n) { return 'Rp ' + Math.round(n).toLocaleString('id-ID'); }
+
+        function atur(id, n) {
+            var el = kotak[id];
+            n = Math.floor(Number(n) || 0);
+            if (el) { n = Math.min(n, Number(el.dataset.max)); }
+            if (n < 1) {
+                delete pilihan[id];
+            } else {
+                pilihan[id] = { n: n, harga: el ? Number(el.dataset.harga) : pilihan[id].harga };
+            }
+            simpan();
+            gambar();
+        }
+
+        function gambar() {
+            Object.keys(kotak).forEach(function (id) {
+                var el = kotak[id];
+                var p  = pilihan[id];
+                el.querySelector('.js-mulai').classList.toggle('d-none', !!p);
+                el.querySelector('.js-atur').classList.toggle('d-none', !p);
+                el.closest('.produk-card').classList.toggle('dipilih', !!p);
+                if (p) {
+                    el.querySelector('.js-jumlah').value = p.n;
+                    el.querySelector('.js-tambah').disabled = p.n >= Number(el.dataset.max);
+                    el.querySelector('.js-subtotal').textContent = rupiah(p.n * p.harga);
+                }
+            });
+
+            var ids    = Object.keys(pilihan);
+            var barang = 0, total = 0;
+            ids.forEach(function (id) { barang += pilihan[id].n; total += pilihan[id].n * pilihan[id].harga; });
+
+            var barP = document.getElementById('barPilihan');
+            var barK = document.getElementById('barKeranjang');
+            barP.hidden = ids.length === 0;
+            if (barK) { barK.hidden = ids.length > 0; }
+            document.getElementById('ruangBar').hidden = ids.length === 0 && !barK;
+            document.getElementById('ringkasPilihan').textContent =
+                ids.length + ' produk · ' + barang + ' barang · ' + rupiah(total);
+        }
+
+        Object.keys(kotak).forEach(function (id) {
+            var el    = kotak[id];
+            var input = el.querySelector('.js-jumlah');
+            el.querySelector('.js-mulai').addEventListener('click', function () { atur(id, 1); input.focus(); });
+            el.querySelector('.js-kurang').addEventListener('click', function () { atur(id, (pilihan[id] ? pilihan[id].n : 1) - 1); });
+            el.querySelector('.js-tambah').addEventListener('click', function () { atur(id, (pilihan[id] ? pilihan[id].n : 0) + 1); });
+            el.querySelector('.js-batal').addEventListener('click', function () { atur(id, 0); });
+            input.addEventListener('change', function () { atur(id, input.value); });
+        });
+
+        document.getElementById('batalSemua').addEventListener('click', function () {
+            pilihan = {};
+            simpan();
+            gambar();
+        });
+
+        form.addEventListener('submit', function (e) {
+            var isi = document.getElementById('isiPilihan');
+            isi.innerHTML = '';
+            Object.keys(pilihan).forEach(function (id) {
+                var h = document.createElement('input');
+                h.type = 'hidden';
+                h.name = 'jumlah[' + id + ']';
+                h.value = pilihan[id].n;
+                isi.appendChild(h);
+            });
+            if (!isi.children.length) { e.preventDefault(); return; }
+            document.getElementById('kirimPilihan').disabled = true;   // cegah terkirim dua kali
+        });
+
+        gambar();
     })();
 </script>
 <?= $this->endSection() ?>
