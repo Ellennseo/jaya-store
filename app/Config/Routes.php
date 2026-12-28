@@ -15,6 +15,7 @@ $routes->get('logout', 'Auth::logout');
 $routes->group('', ['filter' => 'auth:pelanggan'], function ($routes) {
     $routes->get('keranjang', 'Keranjang::index');
     $routes->match(['GET', 'POST'], 'keranjang/tambah/(:num)', 'Keranjang::tambah/$1');
+    $routes->match(['GET', 'POST'], 'keranjang/tambah-banyak', 'Keranjang::tambahBanyak');
     $routes->post('keranjang/ubah/(:num)', 'Keranjang::ubah/$1');
     $routes->post('keranjang/hapus/(:num)', 'Keranjang::hapus/$1');
     $routes->get('keranjang/checkout', 'Keranjang::form');

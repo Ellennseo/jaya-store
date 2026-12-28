@@ -202,7 +202,10 @@ a { font-weight: 700; }
 .produk-harga small { color: var(--j-redup) !important; }
 .qty .btn { box-shadow: none; }
 .qty .form-control { min-height: 0; border-left: 0; border-right: 0; }
-.bar-keranjang .btn { background: var(--j-pink); box-shadow: var(--j-bayang-besar); }
+.bar-keranjang > .btn { background: var(--j-pink); box-shadow: var(--j-bayang-besar); }
+.bar-pilihan { border: var(--j-garis); border-radius: var(--j-radius) !important; box-shadow: var(--j-bayang-besar) !important; }
+.bar-pilihan .label { color: var(--j-redup) !important; font-weight: 700; }
+.produk-card.dipilih { outline-color: var(--j-pink) !important; outline-width: 4px !important; }
 .di-keranjang { color: var(--j-hitam) !important; font-weight: 700; }
 
 /* ---------- Laporan (laporan/index.php) ---------- */
