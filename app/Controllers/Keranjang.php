@@ -133,34 +133,86 @@ class Keranjang extends BaseController
             : $beranda;
     }
 
+    /**
+     * Ubah jumlah dari halaman keranjang. Tombol - dan + mengirim ubah=-1 / ubah=1,
+     * mengetik angka lalu Enter (atau pindah kolom) mengirim ubah=0.
+     */
     public function ubah(int $id)
     {
-        $jumlah    = (int) $this->request->getPost('jumlah');
         $produk    = model(ProdukModel::class)->find($id);
         $keranjang = session()->get('keranjang') ?? [];
 
         if (! $produk || ! isset($keranjang[$id])) {
             return redirect()->to('/keranjang');
         }
+
+        $geser  = max(-1, min(1, (int) $this->request->getPost('ubah')));
+        $jumlah = (int) $this->request->getPost('jumlah') + $geser;
+
         if ($jumlah < 1) {
-            unset($keranjang[$id]);
-        } elseif ($jumlah > $produk['stok']) {
-            return redirect()->to('/keranjang')->with('errors', ['Jumlah melebihi stok ' . $produk['nama'] . '.']);
-        } else {
-            $keranjang[$id] = $jumlah;
+            return $this->buang($keranjang, $id, $produk['nama']);
         }
+        if ($jumlah > $produk['stok']) {
+            return redirect()->to('/keranjang#item-' . $id)
+                ->with('errors', ['Stok ' . $produk['nama'] . ' tinggal ' . $produk['stok'] . '.']);
+        }
+
+        $keranjang[$id] = $jumlah;
         session()->set('keranjang', $keranjang);
 
-        return redirect()->to('/keranjang');
+        return redirect()->to('/keranjang#item-' . $id);
     }
 
     public function hapus(int $id)
     {
         $keranjang = session()->get('keranjang') ?? [];
+        if (! isset($keranjang[$id])) {
+            return redirect()->to('/keranjang');
+        }
+        $produk = model(ProdukModel::class)->find($id);
+
+        return $this->buang($keranjang, $id, $produk['nama'] ?? 'Produk');
+    }
+
+    /** Keluarkan satu produk, lalu simpan datanya sebentar supaya bisa diurungkan. */
+    private function buang(array $keranjang, int $id, string $nama)
+    {
+        $jumlah = (int) $keranjang[$id];
         unset($keranjang[$id]);
         session()->set('keranjang', $keranjang);
 
-        return redirect()->to('/keranjang')->with('success', 'Item dihapus dari keranjang.');
+        return redirect()->to('/keranjang')
+            ->with('terhapus', ['id' => $id, 'jumlah' => $jumlah, 'nama' => $nama]);
+    }
+
+    // POST keranjang/urungkan: kembalikan produk yang baru saja dihapus
+    public function urungkan()
+    {
+        $id     = (int) $this->request->getPost('produk_id');
+        $jumlah = max(1, (int) $this->request->getPost('jumlah'));
+        $produk = model(ProdukModel::class)->find($id);
+        if (! $produk) {
+            return redirect()->to('/keranjang');
+        }
+
+        $keranjang = session()->get('keranjang') ?? [];
+        $baru      = min((int) $produk['stok'], (int) ($keranjang[$id] ?? 0) + $jumlah);
+        if ($baru < 1) {
+            return redirect()->to('/keranjang')->with('errors', ['Stok ' . $produk['nama'] . ' sudah habis.']);
+        }
+
+        $keranjang[$id] = $baru;
+        session()->set('keranjang', $keranjang);
+
+        return redirect()->to('/keranjang#item-' . $id)->with('success', $produk['nama'] . ' dikembalikan ke keranjang.');
+    }
+
+    // POST keranjang/kosongkan: hapus semua isi keranjang
+    public function kosongkan()
+    {
+        session()->remove('keranjang');
+
+        return redirect()->to('/keranjang')->with('success', 'Keranjang sudah dikosongkan.');
     }
 
     // GET keranjang/checkout: tampilkan form data pengiriman

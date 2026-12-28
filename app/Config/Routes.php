@@ -18,6 +18,8 @@ $routes->group('', ['filter' => 'auth:pelanggan'], function ($routes) {
     $routes->match(['GET', 'POST'], 'keranjang/tambah-banyak', 'Keranjang::tambahBanyak');
     $routes->post('keranjang/ubah/(:num)', 'Keranjang::ubah/$1');
     $routes->post('keranjang/hapus/(:num)', 'Keranjang::hapus/$1');
+    $routes->post('keranjang/urungkan', 'Keranjang::urungkan');
+    $routes->post('keranjang/kosongkan', 'Keranjang::kosongkan');
     $routes->get('keranjang/checkout', 'Keranjang::form');
     $routes->post('keranjang/checkout', 'Keranjang::checkout');
     $routes->get('pesanan', 'Pesanan::index');

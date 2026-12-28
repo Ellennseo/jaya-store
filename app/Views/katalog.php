@@ -61,9 +61,13 @@
     .qty .form-control::-webkit-outer-spin-button,
     .qty .form-control::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
     .qty .btn { width: 2.2rem; font-weight: 800; padding-left: 0; padding-right: 0; }
-    .pilih .subtotal { font-size: .85rem; font-weight: 700; }
-    .pilih .js-batal { padding: .1rem .5rem; font-size: .8rem; }
-    .di-keranjang { font-size: .8rem; color: #6B7280; }
+    .pilih .subtotal { font-size: .85rem; font-weight: 700; white-space: nowrap; }
+    .pilih .subtotal.maks { font-size: .75rem; color: #9A5B00; white-space: normal; line-height: 1.2; }
+    .btn.btn-batal { --bs-btn-bg: #fff; --bs-btn-hover-bg: #FFF1F2; --bs-btn-active-bg: #FFE4E6;
+                     background: #fff; color: #B3123F; padding: .15rem .55rem; font-size: .8rem; flex: none; }
+    .chip-keranjang { display: inline-flex; align-items: center; gap: .25rem; padding: .15rem .55rem;
+                      border: 2px solid #0B0B0B; border-radius: 7px; background: #3FCB57; color: #0B0B0B;
+                      font-size: .75rem; font-weight: 800; }
     .produk-card.dipilih { outline: 3px solid var(--jaya-green); outline-offset: 2px; }
 
     /* Bar di bawah layar: pilihan yang belum masuk keranjang, atau ringkasan keranjang */
@@ -231,13 +235,16 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
                         $diKeranjang = (int) ($keranjang[$p['id']] ?? 0);
                         $sisa        = max(0, $stok - $diKeranjang); ?>
                         <?php if ($sisa < 1): ?>
-                            <a href="<?= site_url('keranjang') ?>" class="btn btn-outline-secondary btn-sm mt-auto" data-penuh="<?= (int) $p['id'] ?>">
-                                Semua stok sudah di keranjang
-                            </a>
+                            <div class="mt-auto">
+                                <a href="<?= site_url('keranjang') ?>" class="btn btn-outline-secondary btn-sm w-100" data-penuh="<?= (int) $p['id'] ?>">
+                                    Semua stok sudah di keranjang
+                                </a>
+                                <div class="mt-2"><span class="chip-keranjang"><i class="bi bi-check-lg"></i><?= $diKeranjang ?> di keranjang</span></div>
+                            </div>
                         <?php else: ?>
                             <div class="pilih mt-auto" data-id="<?= (int) $p['id'] ?>" data-max="<?= $sisa ?>" data-harga="<?= (float) $p['harga'] ?>">
-                                <button type="button" class="btn btn-success btn-sm w-100 js-mulai">
-                                    <i class="bi bi-cart-plus me-1"></i>Tambah
+                                <button type="button" class="btn <?= $diKeranjang > 0 ? 'btn-outline-secondary' : 'btn-success' ?> btn-sm w-100 js-mulai">
+                                    <i class="bi bi-plus-lg me-1"></i><?= $diKeranjang > 0 ? 'Tambah lagi' : 'Tambah' ?>
                                 </button>
                                 <div class="js-atur d-none">
                                     <div class="input-group input-group-sm qty">
@@ -248,14 +255,14 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
                                         <button type="button" class="btn btn-outline-secondary js-tambah"
                                                 aria-label="Tambah jumlah <?= esc($p['nama'], 'attr') ?>">+</button>
                                     </div>
-                                    <div class="d-flex justify-content-between align-items-center mt-2">
-                                        <span class="subtotal js-subtotal text-nowrap"></span>
-                                        <button type="button" class="btn btn-outline-danger btn-sm js-batal text-nowrap"
+                                    <div class="d-flex justify-content-between align-items-center gap-2 mt-2">
+                                        <span class="subtotal js-subtotal"></span>
+                                        <button type="button" class="btn btn-sm btn-batal js-batal text-nowrap"
                                                 aria-label="Batal pilih <?= esc($p['nama'], 'attr') ?>"><i class="bi bi-x-lg"></i><span class="d-none d-sm-inline ms-1">Batal</span></button>
                                     </div>
                                 </div>
                                 <?php if ($diKeranjang > 0): ?>
-                                    <p class="di-keranjang text-center mt-1 mb-0">Di keranjang: <?= $diKeranjang ?> <?= esc($p['satuan']) ?></p>
+                                    <div class="mt-2"><span class="chip-keranjang"><i class="bi bi-check-lg"></i><?= $diKeranjang ?> di keranjang</span></div>
                                 <?php endif; ?>
                             </div>
                         <?php endif; ?>
@@ -420,8 +427,11 @@ if (! empty($produk) && array_key_exists('kategori', $produk[0])) {
                 el.closest('.produk-card').classList.toggle('dipilih', !!p);
                 if (p) {
                     el.querySelector('.js-jumlah').value = p.n;
-                    el.querySelector('.js-tambah').disabled = p.n >= Number(el.dataset.max);
-                    el.querySelector('.js-subtotal').textContent = rupiah(p.n * p.harga);
+                    var maks = p.n >= Number(el.dataset.max);
+                    var sub  = el.querySelector('.js-subtotal');
+                    el.querySelector('.js-tambah').disabled = maks;
+                    sub.textContent = maks ? 'Maks. ' + el.dataset.max + ', sesuai stok' : rupiah(p.n * p.harga);
+                    sub.classList.toggle('maks', maks);
                 }
             });
 
