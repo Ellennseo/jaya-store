@@ -1,59 +1,66 @@
-<?= $this->extend('layouts/main') ?>
-<?= $this->section('content') ?>
 <?php
 /**
- * Dashboard admin, kasir, dan pemilik (Dashboard::index).
- * Data: $penjualanHariIni, $pesananBaru, $jumlahProduk, $stokTipis.
+ * Dashboard petugas.
+ * @var int   $jumlahProduk
+ * @var int   $stokTipis
+ * @var int   $pesananBaru
+ * @var int   $berjalan
+ * @var int   $jumlahKategori
+ * @var float $penjualanHariIni
+ * @var int   $selesaiHariIni
+ * @var int   $batas
  */
-$peran = session()->get('role');
-
-// Menu sesuai peran: [alamat, tulisan, ikon, warna kotak]
-$menu = [];
-if (in_array($peran, ['admin', 'kasir'], true)) {
-    $menu[] = ['staff/pesanan', 'Pesanan Masuk', 'bi-list-ul', 'tile-0'];
-    $menu[] = ['staff/scan', 'Scan Nota', 'bi-qr-code-scan', 'tile-5'];
-}
-if ($peran === 'admin') {
-    $menu[] = ['admin/produk', 'Kelola Produk & Stok', 'bi-box-seam', 'tile-1'];
-    $menu[] = ['admin/kategori', 'Kelola Kategori', 'bi-tag', 'tile-4'];
-}
-if (in_array($peran, ['admin', 'pemilik'], true)) {
-    $menu[] = ['laporan', 'Laporan Penjualan', 'bi-bar-chart', 'tile-3'];
-}
-$menu[] = ['/', 'Lihat Katalog', 'bi-bag', 'tile-2'];
+$role = (string) session()->get('role');
+$nama = (string) session()->get('nama');
+$menu = [
+    'pesanan'  => ['receipt', 'Pesanan Masuk', $berjalan . ' pesanan berjalan', 'staff/pesanan'],
+    'scan'     => ['scan', 'Scan Nota', 'Buka pesanan dari kode QR', 'staff/scan'],
+    'produk'   => ['box', 'Kelola Produk & Stok', $jumlahProduk . ' produk · ' . $stokTipis . ' perlu restok', 'admin/produk'],
+    'kategori' => ['tag', 'Kelola Kategori', $jumlahKategori . ' kategori', 'admin/kategori'],
+    'laporan'  => ['chart', 'Laporan Penjualan', 'Harian dan bulanan', 'laporan'],
+    'toko'     => ['store', 'Pengaturan Toko', 'Jam buka, ongkir, akun kasir', 'admin/toko'],
+    'katalog'  => ['home', 'Lihat Katalog', 'Tampilan seperti pelanggan', ''],
+];
+$pilih = ['admin' => ['pesanan', 'scan', 'produk', 'kategori', 'laporan', 'toko', 'katalog'], 'kasir' => ['pesanan', 'scan', 'katalog'], 'pemilik' => ['laporan', 'katalog']][$role] ?? ['katalog'];
+$kartuMenu = static function (string $k) use ($menu): string {
+    [$ik, $j, $s, $u] = $menu[$k];
+    return '<a href="' . site_url($u === '' ? '/' : $u) . '" class="cd menu-kartu"><span class="lingkar bul-lime">' . ikon($ik, 22) . '</span>'
+        . '<span class="isi1"><b style="display:block">' . esc($j) . '</b><span class="mu t12">' . esc($s) . '</span></span><span class="mu">' . ikon('chev', 18) . '</span></a>';
+};
+$this->extend('layouts/main');
+$this->setVar('kepala', ['judul' => 'Dashboard', 'sub' => $nama, 'tab' => 'Dashboard', 'menu' => 'Dashboard']);
 ?>
-
-<h1 class="judul-hal">Dashboard</h1>
-<p class="sub-hal mb-4">Selamat datang, <?= esc(session()->get('nama')) ?>.</p>
-
-<div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3"><div class="card stat h-100">
-        <div class="stat-label">Penjualan hari ini</div>
-        <div class="stat-angka">Rp <?= number_format((float) ($penjualanHariIni ?? 0), 0, ',', '.') ?></div>
-    </div></div>
-    <div class="col-6 col-lg-3"><div class="card stat h-100">
-        <div class="stat-label">Pesanan baru</div>
-        <div class="stat-angka baru"><?= (int) ($pesananBaru ?? 0) ?></div>
-    </div></div>
-    <div class="col-6 col-lg-3"><div class="card stat h-100">
-        <div class="stat-label">Jumlah produk</div>
-        <div class="stat-angka"><?= (int) ($jumlahProduk ?? 0) ?></div>
-    </div></div>
-    <div class="col-6 col-lg-3"><div class="card stat h-100">
-        <div class="stat-label">Perlu restok (stok &le; <?= (int) config('Toko')->batasStokMenipis ?>)</div>
-        <div class="stat-angka awas"><?= (int) ($stokTipis ?? 0) ?></div>
-    </div></div>
+<?= $this->section('content') ?>
+<!-- Laptop -->
+<div class="lp">
+    <h1 class="t32">Selamat datang, <span class="lm"><?= esc($nama) ?></span></h1>
+    <p class="mu" style="margin:4px 0 22px">Ringkasan toko hari ini, <?= (int) date('j') . ' ' . bulan_id((int) date('n')) . ' ' . date('Y') ?>.</p>
+    <div class="grid4">
+        <div class="stat lime"><div class="t13 b7">Penjualan hari ini</div><div class="angka"><?= rupiah($penjualanHariIni) ?></div><div class="t12 b6">Dari <?= $selesaiHariIni ?> pesanan selesai</div></div>
+        <a class="cd stat" href="<?= site_url(in_array($role, ['admin', 'kasir'], true) ? 'staff/pesanan' : 'laporan') ?>" style="text-decoration:none;color:var(--tx)"><div class="mu b7">Pesanan baru</div><div class="angka" style="<?= $pesananBaru ? 'color:var(--kuning)' : '' ?>"><?= $pesananBaru ?></div></a>
+        <div class="cd stat"><div class="mu b7">Jumlah produk</div><div class="angka"><?= $jumlahProduk ?></div></div>
+        <a class="cd stat" href="<?= $role === 'admin' ? site_url('admin/produk?saring=restok') : '#' ?>" style="text-decoration:none;color:var(--tx)"><div class="mu b7">Perlu restok (stok ≤ <?= $batas ?>)</div><div class="angka" style="<?= $stokTipis ? 'color:var(--koral)' : '' ?>"><?= $stokTipis ?></div></a>
+    </div>
+    <h2 class="t18" style="margin:28px 0 14px">Menu</h2>
+    <div class="grid3"><?php foreach ($pilih as $k) { echo $kartuMenu($k); } ?></div>
 </div>
 
-<h2 class="h6 text-muted mb-2">Menu</h2>
-<div class="row g-3">
-    <?php foreach ($menu as [$alamatMenu, $teks, $ikonMenu, $warna]): ?>
-        <div class="col-6 col-lg-3">
-            <a href="<?= site_url($alamatMenu) ?>" class="card menu-kartu">
-                <span class="tile <?= $warna ?>"><i class="bi <?= $ikonMenu ?>"></i></span>
-                <span><?= esc($teks) ?></span>
-            </a>
+<!-- HP -->
+<div class="hp kol g12" style="padding-top:6px">
+    <div class="bidang" style="background:var(--lime);border-radius:24px;padding:20px;background-image:none">
+        <div class="bidang" aria-hidden="true" style="position:absolute;right:0;top:0;bottom:0;width:38%;background-color:transparent;background-image:var(--pola)"></div>
+        <div style="position:relative">
+            <div class="t13 b7">Penjualan hari ini</div>
+            <div class="t34 b8" style="letter-spacing:-.02em"><?= rupiah($penjualanHariIni) ?></div>
+            <div class="t12 b6">Dari <?= $selesaiHariIni ?> pesanan selesai</div>
         </div>
-    <?php endforeach; ?>
+    </div>
+    <div class="grid3" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+        <div class="cd p12"><div class="mu t11 b7">Pesanan baru</div><b class="t22" style="<?= $pesananBaru ? 'color:var(--kuning)' : '' ?>"><?= $pesananBaru ?></b></div>
+        <div class="cd p12"><div class="mu t11 b7">Produk</div><b class="t22"><?= $jumlahProduk ?></b></div>
+        <div class="cd p12"><div class="mu t11 b7">Perlu restok</div><b class="t22" style="<?= $stokTipis ? 'color:var(--koral)' : '' ?>"><?= $stokTipis ?></b></div>
+    </div>
+    <h2 class="t16" style="margin-top:6px">Menu</h2>
+    <?php foreach ($pilih as $k) { echo $kartuMenu($k); } ?>
 </div>
 <?= $this->endSection() ?>

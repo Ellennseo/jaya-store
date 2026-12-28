@@ -1,41 +1,20 @@
-<?= $this->extend('layouts/main') ?>
-<?= $this->section('content') ?>
 <?php
-/**
- * Lupa password (Auth::lupa). Membuat tautan reset yang berlaku beberapa menit.
- * Tanpa server email, tautan hanya ditampilkan di layar saat CI_ENVIRONMENT = development.
- */
-$linkReset = session()->getFlashdata('link_reset');
-?>
-<div class="row justify-content-center">
-    <div class="col-md-7 col-lg-5">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-4">
-                <h1 class="h4 mb-1">Lupa password</h1>
-                <p class="text-muted mb-4">Masukkan email akun Anda. Kami buatkan tautan untuk membuat password baru.</p>
-
-                <?php if ($linkReset): ?>
-                    <div class="alert alert-warning small">
-                        <strong>Mode development:</strong> belum ada server email, jadi tautannya ditampilkan di sini.
-                        <a href="<?= esc($linkReset) ?>" class="btn btn-success btn-sm d-block mt-2">Buka tautan reset password</a>
-                    </div>
-                <?php endif; ?>
-
-                <form method="post" action="<?= site_url('lupa-password') ?>">
-                    <?= csrf_field() ?>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold" for="email">Email</label>
-                        <input type="email" id="email" name="email" value="<?= esc(old('email')) ?>"
-                               class="form-control" placeholder="nama@email.com" autocomplete="email" autofocus required>
-                    </div>
-                    <button class="btn btn-success w-100" type="submit">Kirim tautan reset</button>
-                </form>
-
-                <p class="text-center mt-4 mb-0">
-                    <a class="text-decoration-none" href="<?= site_url('login') ?>"><i class="bi bi-arrow-left me-1"></i>Kembali ke halaman masuk</a>
-                </p>
-            </div>
-        </div>
-    </div>
-</div>
+$errors = flash_errors();
+$this->extend('layouts/main');
+$this->setVar('kepala', ['polos' => true, 'errorSendiri' => true]);
+ob_start(); ?>
+<?php if (galat('email') === null && $errors): ?>
+    <div class="kotak-peringatan" role="alert"><?= ikon('warn', 20, 2.2) ?><div><?php foreach ($errors as $e): ?><div><?= esc($e) ?></div><?php endforeach; ?></div></div>
+<?php endif; ?>
+<form method="post" action="<?= site_url('lupa-password') ?>" class="kol g14" novalidate>
+    <?= csrf_field() ?>
+    <?= isian(['nama' => 'email', 'label' => 'Email', 'tipe' => 'email', 'ph' => 'nama@email.com', 'wajib' => true, 'attr' => ' autocomplete="email" inputmode="email" autofocus']) ?>
+    <button type="submit" class="geser"><span class="bul"><?= ikon('right', 20, 2.4) ?></span><span class="teks">Kirim link reset</span><span class="panah" aria-hidden="true">› › ›</span></button>
+</form>
+<div class="kotak-info"><?= ikon('info', 18, 2.2) ?><span>Link berlaku 30 menit dan hanya bisa dipakai sekali. Tidak ada email? Cek folder Spam atau Promosi.</span></div>
+<p class="mu tengah">Ingat password? <a href="<?= site_url('login') ?>" class="b8">Masuk</a></p>
+<?php $isi = ob_get_clean(); ?>
+<?= $this->section('content') ?>
+<?= view('auth/_layar', ['kembali' => site_url('login'), 'labelKembali' => 'Kembali ke halaman masuk', 'ikon' => 'lock', 'judul2' => 'Lupa password?',
+    'sub' => 'Masukkan email akun Anda. Kami kirim link untuk membuat password baru.', 'isi' => $isi]) ?>
 <?= $this->endSection() ?>

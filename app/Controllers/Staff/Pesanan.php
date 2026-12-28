@@ -60,6 +60,24 @@ class Pesanan extends BaseController
         ]);
     }
 
+    /** JSON untuk halaman kasir: pesanan terbaru (dipakai untuk bunyi pemberitahuan pesanan baru). */
+    public function cek()
+    {
+        $t = model(TransaksiModel::class)
+            ->select('transaksi.id, transaksi.kode_transaksi, transaksi.nama_penerima, users.nama AS pelanggan')
+            ->join('users', 'users.id = transaksi.pelanggan_id', 'left')
+            ->orderBy('transaksi.id', 'DESC')->first();
+
+        return $this->response->setJSON([
+            'terbaru' => (int) ($t['id'] ?? 0),
+            'kode'    => $t['kode_transaksi'] ?? '',
+            'nama'    => $t['pelanggan'] ?? $t['nama_penerima'] ?? '',
+            'url'     => $t ? site_url('staff/pesanan/' . $t['id']) : site_url('staff/pesanan'),
+            'baru'    => model(TransaksiModel::class, false)->where('status', 'dipesan')->countAllResults(),
+            'jam'     => date('H.i'),
+        ]);
+    }
+
     /** Ambil satu pesanan beserta nama pelanggan, kasir, dan daftar barangnya. */
     private function ambilPesanan(int $id): ?array
     {
@@ -74,7 +92,7 @@ class Pesanan extends BaseController
         }
 
         $detail = model(DetailTransaksiModel::class)
-            ->select('detail_transaksi.*, produk.nama, produk.satuan')
+            ->select('detail_transaksi.*, produk.nama, produk.satuan, produk.gambar')
             ->join('produk', 'produk.id = detail_transaksi.produk_id')
             ->where('transaksi_id', $id)
             ->findAll();
@@ -90,7 +108,7 @@ class Pesanan extends BaseController
         }
 
         return view('pesanan/detail', $data + [
-            'judul'    => 'Detail Pesanan',
+            'judul'    => $data['trx']['kode_transaksi'],
             'kembali'  => site_url('staff/pesanan'),
             'nota'     => site_url('staff/pesanan/nota/' . $id),
             'staf'     => true,
@@ -217,11 +235,11 @@ class Pesanan extends BaseController
         $trxModel = model(TransaksiModel::class);
         $trx      = $trxModel->find($id);
         if (! $trx || $trx['status'] !== $dari) {
-            return redirect()->back()->with('errors', ['Status pesanan sudah berubah, muat ulang halaman.']);
+            return $this->balik('staff/pesanan')->with('errors', ['Status pesanan sudah berubah, muat ulang halaman.']);
         }
         $trxModel->update($id, ['status' => $ke, 'kasir_id' => session()->get('user_id')]);
 
-        return redirect()->back()->with('success', 'Pesanan ' . $trx['kode_transaksi'] . ': ' . status_label($ke, $trx['metode'] ?? null) . '.');
+        return $this->balik('staff/pesanan')->with('success', 'Pesanan ' . $trx['kode_transaksi'] . ': ' . status_label($ke, $trx['metode'] ?? null) . '.');
     }
 
     /** dipesan -> diproses: kasir mulai menyiapkan barang. */
@@ -242,7 +260,7 @@ class Pesanan extends BaseController
         $trxModel = model(TransaksiModel::class);
         $trx      = $trxModel->find($id);
         if (! $trx || ! in_array($trx['status'], status_aktif(), true)) {
-            return redirect()->back()->with('errors', ['Pesanan tidak dapat diproses.']);
+            return $this->balik('staff/pesanan')->with('errors', ['Pesanan tidak dapat diproses.']);
         }
 
         $db     = \Config\Database::connect();
@@ -252,7 +270,7 @@ class Pesanan extends BaseController
         foreach ($detail as $d) {
             $p = $db->table('produk')->where('id', $d['produk_id'])->get()->getRowArray();
             if (! $p || $p['stok'] < $d['jumlah']) {
-                return redirect()->back()
+                return $this->balik('staff/pesanan')
                     ->with('errors', ['Stok ' . ($p['nama'] ?? 'produk') . ' tidak mencukupi untuk pesanan ini.']);
             }
         }
@@ -269,9 +287,9 @@ class Pesanan extends BaseController
         $db->transComplete();
 
         if (! $db->transStatus()) {
-            return redirect()->back()->with('errors', ['Gagal memproses pesanan.']);
+            return $this->balik('staff/pesanan')->with('errors', ['Gagal memproses pesanan.']);
         }
-        return redirect()->back()
+        return $this->balik('staff/pesanan')
             ->with('success', 'Pesanan ' . $trx['kode_transaksi'] . ' selesai, stok diperbarui.');
     }
 
@@ -280,9 +298,9 @@ class Pesanan extends BaseController
         $trxModel = model(TransaksiModel::class);
         $trx      = $trxModel->find($id);
         if (! $trx || ! in_array($trx['status'], status_aktif(), true)) {
-            return redirect()->back()->with('errors', ['Pesanan tidak dapat dibatalkan.']);
+            return $this->balik('staff/pesanan')->with('errors', ['Pesanan tidak dapat dibatalkan.']);
         }
         $trxModel->update($id, ['status' => 'batal', 'kasir_id' => session()->get('user_id')]);
-        return redirect()->back()->with('success', 'Pesanan ' . $trx['kode_transaksi'] . ' dibatalkan.');
+        return $this->balik('staff/pesanan')->with('success', 'Pesanan ' . $trx['kode_transaksi'] . ' dibatalkan.');
     }
 }

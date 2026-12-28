@@ -1,177 +1,119 @@
-<?= $this->extend('layouts/main') ?>
-
-<?= $this->section('styles') ?>
-<style>
-    .grafik { display: flex; align-items: flex-end; gap: 3px; height: 180px; padding-top: 8px; }
-    .grafik .batang { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; }
-    .grafik .isi { width: 100%; background: #15803D; border-radius: 3px 3px 0 0; min-height: 2px; }
-    .grafik .isi.kosong { background: #E5E7EB; }
-    .grafik .lbl { font-size: 10px; color: #6B7280; margin-top: 4px; }
-    .angka-besar { font-size: 1.5rem; font-weight: 700; }
-    @media print {
-        nav, footer, .no-print { display: none !important; }
-        .card { box-shadow: none !important; border: 1px solid #ddd !important; }
-        .grafik .isi { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    }
-</style>
-<?= $this->endSection() ?>
-
-<?= $this->section('content') ?>
 <?php
 /**
- * Laporan penjualan (Laporan::index).
- * Data: $periode, $mulai, $akhir, $ringkasan, $batal, $terlaris, $perHari, $transaksi.
+ * Laporan penjualan harian atau bulanan (admin dan pemilik).
+ * @var string $periode    harian | bulanan
+ * @var string $mulai
+ * @var string $akhir
+ * @var array  $ringkasan  jumlah, pendapatan, ongkir
+ * @var int    $batal
+ * @var array  $terlaris
+ * @var array  $perHari    (bulanan)
+ * @var array  $transaksi  (harian)
  */
-$rupiah  = static fn ($n) => 'Rp ' . number_format((float) $n, 0, ',', '.');
-$namaBln = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-$tglIndo = static fn (string $t) => (int) date('j', strtotime($t)) . ' ' . $namaBln[(int) date('n', strtotime($t))] . ' ' . date('Y', strtotime($t));
-$bulanan = $periode === 'bulanan';
-$judulPeriode = $bulanan
-    ? $namaBln[(int) date('n', strtotime($mulai))] . ' ' . date('Y', strtotime($mulai))
-    : $tglIndo($mulai);
-
-$jumlah     = (int) $ringkasan['jumlah'];
-$pendapatan = (float) $ringkasan['pendapatan'];
-$rataRata   = $jumlah > 0 ? $pendapatan / $jumlah : 0;
-$puncak     = $bulanan ? max(array_column($perHari, 'pendapatan') ?: [0]) : 0;
+$t        = strtotime($mulai);
+$labelPer = $periode === 'bulanan' ? bulan_id((int) date('n', $t)) . ' ' . date('Y', $t) : hari_id((int) date('N', $t)) . ', ' . tgl($mulai, false);
+$jumlah   = (int) $ringkasan['jumlah'];
+$pend     = (float) $ringkasan['pendapatan'];
+$puncak   = max(1, ...array_map(static fn ($h) => $h['pendapatan'], $perHari ?: [['pendapatan' => 1]]));
+$this->extend('layouts/main');
+$this->setVar('kepala', ['judul' => 'Laporan', 'sub' => $labelPer, 'tab' => 'Laporan', 'menu' => 'Laporan', 'atas' => true]);
 ?>
-
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
-    <div>
-        <h1 class="h4 mb-1">Laporan Penjualan</h1>
-        <p class="text-muted mb-0"><?= $bulanan ? 'Bulan' : 'Tanggal' ?> <?= esc($judulPeriode) ?></p>
-    </div>
-    <button type="button" class="btn btn-outline-secondary no-print" onclick="window.print()">
-        <i class="bi bi-printer me-1"></i>Cetak laporan
-    </button>
+<?= $this->section('content') ?>
+<div class="judul-l">
+    <div class="lp"><h1>Laporan Penjualan</h1><p class="mu"><?= esc($labelPer) ?></p></div>
+    <button class="bt o tidak-dicetak" type="button" onclick="window.print()"><?= ikon('print', 17) ?> Cetak laporan</button>
 </div>
 
-<!-- Pilih periode -->
-<form method="get" class="card border-0 shadow-sm mb-4 no-print">
-    <div class="card-body d-flex flex-wrap align-items-end gap-3">
-        <div class="btn-group" role="group" aria-label="Periode laporan">
-            <input type="radio" class="btn-check" name="periode" id="p-harian" value="harian" <?= $bulanan ? '' : 'checked' ?>>
-            <label class="btn btn-outline-success" for="p-harian">Harian</label>
-            <input type="radio" class="btn-check" name="periode" id="p-bulanan" value="bulanan" <?= $bulanan ? 'checked' : '' ?>>
-            <label class="btn btn-outline-success" for="p-bulanan">Bulanan</label>
+<form method="get" action="<?= site_url('laporan') ?>" class="cd tidak-dicetak saring-laporan">
+    <div>
+        <span class="lb">Jenis</span>
+        <div class="baris g6" role="radiogroup" aria-label="Jenis laporan">
+            <label class="ch <?= $periode === 'harian' ? 'on' : '' ?>"><input type="radio" class="sr" name="periode" value="harian" <?= $periode === 'harian' ? 'checked' : '' ?>>Harian</label>
+            <label class="ch <?= $periode === 'bulanan' ? 'on' : '' ?>"><input type="radio" class="sr" name="periode" value="bulanan" <?= $periode === 'bulanan' ? 'checked' : '' ?>>Bulanan</label>
         </div>
-        <div id="isi-harian" <?= $bulanan ? 'hidden' : '' ?>>
-            <label for="tanggal" class="form-label small mb-1">Tanggal</label>
-            <input type="date" class="form-control" id="tanggal" name="tanggal" value="<?= esc($bulanan ? date('Y-m-d') : $mulai) ?>">
-        </div>
-        <div id="isi-bulanan" <?= $bulanan ? '' : 'hidden' ?>>
-            <label for="bulan" class="form-label small mb-1">Bulan</label>
-            <input type="month" class="form-control" id="bulan" name="bulan" value="<?= esc(substr($mulai, 0, 7)) ?>">
-        </div>
-        <button class="btn btn-success">Tampilkan</button>
     </div>
+    <div id="pilihBulan" <?= $periode === 'bulanan' ? '' : 'hidden' ?>><label class="lb" for="blnL">Bulan</label><input id="blnL" type="month" name="bulan" class="in bulat" value="<?= date('Y-m', $t) ?>" max="<?= date('Y-m') ?>" style="width:200px;height:40px"></div>
+    <div id="pilihTanggal" <?= $periode === 'harian' ? '' : 'hidden' ?>><label class="lb" for="tglL">Tanggal</label><input id="tglL" type="date" name="tanggal" class="in bulat" value="<?= $periode === 'harian' ? $mulai : date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" style="width:200px;height:40px"></div>
+    <button class="bt s" type="submit">Tampilkan</button>
 </form>
 
-<!-- Ringkasan -->
-<div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
-        <div class="text-muted small">Total pendapatan</div>
-        <div class="angka-besar text-success"><?= $rupiah($pendapatan) ?></div>
-        <div class="small text-muted">termasuk ongkir <?= $rupiah($ringkasan['ongkir']) ?></div>
-    </div></div></div>
-    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
-        <div class="text-muted small">Pesanan selesai</div>
-        <div class="angka-besar"><?= $jumlah ?></div>
-    </div></div></div>
-    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
-        <div class="text-muted small">Rata-rata per pesanan</div>
-        <div class="angka-besar"><?= $rupiah($rataRata) ?></div>
-    </div></div></div>
-    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
-        <div class="text-muted small">Pesanan dibatalkan</div>
-        <div class="angka-besar text-secondary"><?= (int) $batal ?></div>
-    </div></div></div>
+<div class="grid4" style="margin-bottom:18px">
+    <div class="stat lime"><div class="t13 b7">Total pendapatan</div><div class="angka"><?= rupiah($pend) ?></div><div class="t12 b6">termasuk ongkir <?= rupiah($ringkasan['ongkir']) ?></div></div>
+    <div class="cd stat"><div class="mu b7">Pesanan selesai</div><div class="angka"><?= $jumlah ?></div></div>
+    <div class="cd stat"><div class="mu b7">Rata-rata per pesanan</div><div class="angka"><?= rupiah($jumlah ? $pend / $jumlah : 0) ?></div></div>
+    <div class="cd stat"><div class="mu b7">Pesanan dibatalkan</div><div class="angka" style="<?= $batal ? 'color:var(--koral)' : '' ?>"><?= $batal ?></div></div>
 </div>
 
-<div class="row g-4">
-    <div class="col-lg-7">
-        <?php if ($bulanan): ?>
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <h2 class="h6 mb-1">Pendapatan per hari</h2>
-                    <p class="small text-muted mb-2">Hari tertinggi: <?= $rupiah($puncak) ?></p>
-                    <div class="grafik" role="img" aria-label="Grafik pendapatan harian bulan <?= esc($judulPeriode) ?>">
-                        <?php foreach ($perHari as $h):
-                            $tinggi = $puncak > 0 ? round($h['pendapatan'] / $puncak * 100) : 0;
-                            $tgl    = (int) date('j', strtotime($h['hari'])); ?>
-                            <div class="batang" title="<?= esc($tglIndo($h['hari'])) ?>: <?= $rupiah($h['pendapatan']) ?> (<?= $h['jumlah'] ?> pesanan)">
-                                <div class="isi <?= $h['pendapatan'] > 0 ? '' : 'kosong' ?>" style="height: <?= $tinggi ?>%"></div>
-                                <div class="lbl"><?= ($tgl === 1 || $tgl % 5 === 0) ? $tgl : '&nbsp;' ?></div>
-                            </div>
-                        <?php endforeach; ?>
+<div class="laporan-grid">
+    <?php if ($periode === 'bulanan'): ?>
+        <div class="cd p20">
+            <h2 class="t16">Pendapatan per hari</h2>
+            <p class="mu t12">1 - <?= (int) date('j', strtotime($akhir)) ?> <?= bulan_id((int) date('n', $t)) ?>, dalam ribu rupiah<?= date('Y-m') === date('Y-m', $t) ? ' · batang <span class="batang-ket"></span>: hari ini' : '' ?></p>
+            <div class="gulir-x"><div class="batang-wadah" style="min-width:<?= count($perHari) * 16 ?>px;gap:<?= count($perHari) > 20 ? 4 : 8 ?>px" role="img" aria-label="Grafik pendapatan per hari">
+                <?php foreach ($perHari as $h): $kini = $h['hari'] === date('Y-m-d'); ?>
+                    <div class="batang <?= $kini ? 'kini' : '' ?>" title="<?= tgl($h['hari'], false) ?>: <?= rupiah($h['pendapatan']) ?> (<?= $h['jumlah'] ?> pesanan)">
+                        <div class="isi-batang" style="height:<?= round($h['pendapatan'] / $puncak * 180) ?>px"></div>
+                        <span class="mu t11"><?= (int) date('j', strtotime($h['hari'])) ?></span>
                     </div>
-                </div>
-            </div>
-        <?php else: ?>
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <h2 class="h6 mb-3">Pesanan selesai hari ini</h2>
-                    <?php if (empty($transaksi)): ?>
-                        <p class="text-muted mb-0">Belum ada pesanan selesai pada tanggal ini.</p>
-                    <?php else: ?>
-                        <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0">
-                            <thead><tr><th>Jam</th><th>Kode</th><th>Pelanggan</th><th>Metode</th><th class="text-end">Total</th></tr></thead>
-                            <tbody>
-                            <?php foreach ($transaksi as $t): ?>
-                                <tr>
-                                    <td><?= esc(date('H:i', strtotime($t['tanggal']))) ?></td>
-                                    <td><?= esc($t['kode_transaksi']) ?></td>
-                                    <td><?= esc($t['pelanggan'] ?? 'Pembeli langsung') ?></td>
-                                    <td><?= $t['metode'] === 'ambil' ? 'Ambil' : 'Diantar' ?></td>
-                                    <td class="text-end"><?= $rupiah($t['total']) ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        <?php endif; ?>
-    </div>
-
-    <div class="col-lg-5">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body">
-                <h2 class="h6 mb-3">Produk terlaris</h2>
-                <?php if (empty($terlaris)): ?>
-                    <p class="text-muted mb-0">Belum ada produk terjual pada periode ini.</p>
-                <?php else: ?>
-                    <ol class="list-group list-group-numbered list-group-flush">
-                        <?php foreach ($terlaris as $p): ?>
-                            <li class="list-group-item d-flex justify-content-between align-items-start px-0">
-                                <div class="ms-2 me-auto">
-                                    <div class="fw-semibold"><?= esc($p['nama']) ?></div>
-                                    <span class="small text-muted"><?= (int) $p['terjual'] ?> <?= esc($p['satuan']) ?> terjual</span>
-                                </div>
-                                <span class="text-nowrap"><?= $rupiah($p['omzet']) ?></span>
-                            </li>
-                        <?php endforeach; ?>
-                    </ol>
-                <?php endif; ?>
-            </div>
+                <?php endforeach; ?>
+            </div></div>
         </div>
+    <?php else: ?>
+        <div class="cd" style="overflow:hidden;align-self:start">
+            <h2 class="t16" style="padding:18px 20px 6px">Pesanan selesai</h2>
+            <?php if (! $transaksi): ?>
+                <p class="mu" style="padding:0 20px 20px">Belum ada pesanan selesai di tanggal ini.</p>
+            <?php else: ?>
+                <div class="gulir-x"><table class="tb">
+                    <thead><tr><th>Kode</th><th>Pelanggan</th><th>Jam</th><th>Metode</th><th class="ka">Total</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($transaksi as $x): ?>
+                        <tr><td><a href="<?= site_url(session()->get('role') === 'admin' ? 'staff/pesanan/' . $x['id'] : 'laporan') ?>" class="b7"><?= esc($x['kode_transaksi']) ?></a></td><td><?= esc($x['pelanggan'] ?? '-') ?></td>
+                            <td class="mu"><?= date('H.i', strtotime($x['tanggal'])) ?></td><td><?= $x['metode'] === 'ambil' ? 'Ambil' : 'Diantar' ?></td><td class="ka nowrap"><b><?= rupiah($x['total']) ?></b></td></tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table></div>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
+    <div class="cd" style="padding:20px 20px 8px">
+        <h2 class="t16" style="margin-bottom:8px">Produk terlaris</h2>
+        <?php if (! $terlaris): ?><p class="mu" style="padding:4px 0 14px">Belum ada penjualan di periode ini.</p><?php endif; ?>
+        <?php foreach ($terlaris as $i => $p): ?>
+            <div class="rw" style="padding:10px 0;border-top:1px solid var(--ln)">
+                <span class="baris g12" style="min-width:0">
+                    <span class="lingkar t12 b8" style="width:28px;height:28px;<?= $i === 0 ? 'background:var(--lime);color:var(--ink)' : 'background:var(--sf2)' ?>"><?= $i + 1 ?></span>
+                    <?= foto_produk($p, 40, 12) ?><b style="min-width:0"><?= esc($p['nama']) ?></b>
+                </span>
+                <span class="mu nowrap"><?= (int) $p['terjual'] ?> terjual</span>
+            </div>
+        <?php endforeach; ?>
     </div>
 </div>
-
-<p class="small text-muted mt-3 mb-0">Dihitung dari pesanan berstatus selesai, menurut tanggal pesanan dibuat.</p>
+<p class="mu t12" style="margin-top:12px">Dihitung dari pesanan berstatus selesai, menurut tanggal pesanan dibuat.</p>
+<style>
+    .saring-laporan { padding: 16px 18px; display: flex; gap: 14px; align-items: flex-end; margin-bottom: 18px; flex-wrap: wrap; }
+    .saring-laporan .ch { cursor: pointer; }
+    .laporan-grid { display: grid; gap: 16px; }
+    .laporan-grid > * { min-width: 0; }
+    .batang-ket { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--tx); vertical-align: -1px; }
+    html[data-tema="terang"] .batang-ket, html[data-tema="krem"] .batang-ket { background: var(--ph); }
+    @media (min-width: 992px) { .laporan-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
+    @media print { .stat.lime { border: 1px solid #000; } }
+</style>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
 <script>
-// Ganti isian tanggal/bulan sesuai pilihan periode
-document.querySelectorAll('input[name="periode"]').forEach(function (el) {
-    el.addEventListener('change', function () {
-        var bulanan = document.getElementById('p-bulanan').checked;
-        document.getElementById('isi-harian').hidden  = bulanan;
-        document.getElementById('isi-bulanan').hidden = ! bulanan;
+(function () {
+    var f = document.querySelector('.saring-laporan');
+    f.addEventListener('change', function (e) {
+        if (e.target.name !== 'periode') { return; }
+        var bulanan = e.target.value === 'bulanan';
+        document.getElementById('pilihBulan').hidden = !bulanan;
+        document.getElementById('pilihTanggal').hidden = bulanan;
+        [].forEach.call(f.querySelectorAll('label.ch'), function (l) { l.classList.toggle('on', l.querySelector('input').checked); });
     });
-});
+})();
 </script>
 <?= $this->endSection() ?>

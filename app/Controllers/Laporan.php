@@ -12,7 +12,7 @@ class Laporan extends BaseController
 {
     public function index()
     {
-        $periode = $this->request->getGet('periode') === 'bulanan' ? 'bulanan' : 'harian';
+        $periode = $this->request->getGet('periode') === 'harian' ? 'harian' : 'bulanan';
 
         if ($periode === 'bulanan') {
             $bulan = (string) $this->request->getGet('bulan');
@@ -50,13 +50,13 @@ class Laporan extends BaseController
 
         // 5 produk terlaris menurut jumlah terjual
         $terlaris = $db->table('detail_transaksi')
-            ->select('produk.nama, produk.satuan, SUM(detail_transaksi.jumlah) AS terjual, SUM(detail_transaksi.subtotal) AS omzet')
+            ->select('produk.id, produk.nama, produk.satuan, produk.gambar, SUM(detail_transaksi.jumlah) AS terjual, SUM(detail_transaksi.subtotal) AS omzet')
             ->join('transaksi', 'transaksi.id = detail_transaksi.transaksi_id')
             ->join('produk', 'produk.id = detail_transaksi.produk_id')
             ->where('transaksi.status', 'selesai')
             ->where('transaksi.tanggal >=', $dari)
             ->where('transaksi.tanggal <=', $sampai)
-            ->groupBy('detail_transaksi.produk_id, produk.nama, produk.satuan')
+            ->groupBy('detail_transaksi.produk_id, produk.id, produk.nama, produk.satuan, produk.gambar')
             ->orderBy('terjual', 'DESC')
             ->limit(5)
             ->get()->getResultArray();

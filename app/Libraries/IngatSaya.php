@@ -47,17 +47,22 @@ class IngatSaya
         }
 
         $user = $db->table('users')->where('id', $row['user_id'])->get()->getRowArray();
-        if (! $user) {
+        if (! $user || (int) ($user['aktif'] ?? 1) !== 1) {
             return false;
         }
 
+        $keranjang = json_decode((string) ($user['keranjang'] ?? ''), true);
         session()->regenerate();
         session()->set([
             'user_id'   => $user['id'],
             'nama'      => $user['nama'],
+            'email'     => $user['email'],
             'role'      => $user['role'],
             'logged_in' => true,
+            'keranjang' => is_array($keranjang) ? array_map('intval', $keranjang) : [],
         ]);
+        $db->table('users')->where('id', $user['id'])->update(['terakhir_masuk' => date('Y-m-d H:i:s')]);
+
         return true;
     }
 

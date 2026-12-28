@@ -46,4 +46,22 @@ abstract class BaseController extends Controller
         // Preload any models, libraries, etc, here.
         // $this->session = service('session');
     }
+
+    /**
+     * Alamat halaman asal (dari header Referer, hanya kalau masih di website ini), atau $cadangan.
+     * Dipakai menggantikan redirect()->back(), supaya tidak terpengaruh permintaan lain di latar belakang.
+     */
+    protected function asal(string $cadangan = '/'): string
+    {
+        $ref   = $this->request->getHeaderLine('Referer');
+        $dasar = rtrim(site_url('/'), '/');
+
+        return ($ref !== '' && str_starts_with($ref, $dasar)) ? (string) strtok($ref, '#') : site_url($cadangan);
+    }
+
+    /** Kembali ke halaman asal. */
+    protected function balik(string $cadangan = '/')
+    {
+        return redirect()->to($this->asal($cadangan));
+    }
 }

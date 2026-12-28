@@ -1,138 +1,138 @@
-<?= $this->extend('layouts/main') ?>
-
-<?= $this->section('content') ?>
 <?php
 /**
+ * Keranjang belanja. Jumlah tersimpan setiap kali tombol - / + ditekan.
  * @var array $items  [['produk' => [...], 'jumlah' => n, 'subtotal' => x], ...]
  * @var float $total
+ * @var array $sering produk yang sering dibeli (untuk keranjang kosong)
  */
-helper('produk');
-$rp           = static fn ($n): string => 'Rp ' . number_format((float) $n, 0, ',', '.');
-$jumlahBarang = array_sum(array_column($items, 'jumlah'));
-$terhapus     = session()->getFlashdata('terhapus');
+$barang   = array_sum(array_column($items, 'jumlah'));
+$terhapus = session()->getFlashdata('terhapus');
+$this->extend('layouts/main');
+
+$tombolKosong = $items ? '<form method="post" action="' . site_url('keranjang/kosongkan') . '" data-konfirm="Kosongkan keranjang?" data-konfirm-teks="' . count($items) . ' produk dihapus dari keranjang." data-konfirm-ya="Ya, kosongkan" data-konfirm-ikon="bag">'
+    . csrf_field() . '<button type="submit" class="ik koral" aria-label="Kosongkan keranjang">' . ikon('trash', 19) . '</button></form>' : 'kosong';
+$this->setVar('kepala', [
+    'judul' => 'Keranjang', 'sub' => $items ? count($items) . ' produk · ' . $barang . ' barang' : 'Belum ada barang',
+    'kiri' => 'back', 'kembali' => site_url('/'), 'labelKembali' => 'Kembali ke katalog', 'kanan' => $tombolKosong,
+    'tab' => 'Keranjang', 'menu' => '', 'tanpaTab' => (bool) $items,
+    'gayaBody' => $items ? '--toast-bawah:176px' : '',
+]);
+
+/** Pengatur jumlah satu produk (tombol - / + mengirim form). */
+$pengatur = static function (array $it, bool $besar = false): string {
+    $p = $it['produk'];
+    $n = $it['jumlah'];
+    $maks = $n >= (int) $p['stok'];
+    $nama = esc($p['nama'], 'attr');
+    $kurang = $n === 1
+        ? '<button type="submit" name="ubah" value="-1" class="hapus" aria-label="Hapus ' . $nama . '">' . ikon('trash', 15, 2.2) . '</button>'
+        : '<button type="submit" name="ubah" value="-1" aria-label="Kurangi ' . $nama . '">' . ikon('minus', 15, 2.4) . '</button>';
+
+    return '<form method="post" action="' . site_url('keranjang/ubah/' . $p['id']) . '" class="sp' . ($besar ? ' h44' : '') . '">' . csrf_field()
+        . '<input type="hidden" name="jumlah" value="' . $n . '">' . $kurang . '<span class="n" aria-label="Jumlah ' . $nama . '">' . $n . '</span>'
+        . '<button type="submit" name="ubah" value="1" class="ad" aria-label="Tambah ' . $nama . '"' . ($maks ? ' disabled title="Sesuai stok"' : '') . ' data-getar>' . ikon('plus', 15, 2.4) . '</button></form>';
+};
+$hapus = static fn (array $p, string $kelas, string $isi): string => '<form method="post" action="' . site_url('keranjang/hapus/' . $p['id']) . '">' . csrf_field()
+    . '<button type="submit" class="' . $kelas . '" aria-label="Hapus ' . esc($p['nama'], 'attr') . '">' . $isi . '</button></form>';
 ?>
-<?php if (empty($items)): ?>
-    <div class="text-center mx-auto py-5" style="max-width: 420px">
-        <div class="krj-kosong-ikon"><i class="bi bi-bag" aria-hidden="true"></i></div>
-        <h1 class="h3 mt-4">Keranjang masih kosong</h1>
-        <p class="text-muted">Pilih produk di katalog, atur jumlahnya, lalu masukkan ke keranjang.</p>
-        <a href="<?= site_url('/') ?>" class="btn btn-success btn-lg w-100 mt-2">Mulai belanja</a>
+<?= $this->section('content') ?>
+
+<?php if (! $items): ?>
+    <h1 class="t32 lp" style="margin-bottom:4px">Keranjang Belanja</h1>
+    <div class="kosong">
+        <span class="lingkar"><?= ikon('bag', 42, 1.8) ?></span>
+        <h2>Keranjang masih kosong</h2>
+        <p>Pilih kebutuhan dapur dulu. Harga dan stok yang tampil selalu yang terbaru.</p>
+        <a class="bt" href="<?= site_url('/') ?>" style="margin-top:6px"><?= ikon('home', 16) ?> Lihat katalog</a>
     </div>
-<?php else: ?>
-    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3 mb-md-4">
-        <div>
-            <h1 class="judul-hal">Keranjang Belanja</h1>
-            <p class="text-muted mb-0"><?= count($items) ?> produk · <?= $jumlahBarang ?> barang</p>
+    <?php if ($sering): ?>
+        <div class="rw" style="padding:22px 0 10px"><h2 class="t16">Sering dibeli</h2></div>
+        <div class="daftar-produk">
+            <?php foreach ($sering as $p): $stok = (int) $p['stok']; ?>
+                <article class="kartu cd">
+                    <?= foto_produk($p, 104, 18) ?>
+                    <div class="badan">
+                        <div class="rw atas" style="gap:6px"><h3><a href="<?= site_url('produk/' . $p['id']) ?>"><?= esc($p['nama']) ?></a></h3>
+                            <span class="pl <?= $stok <= config('Toko')->batasStokMenipis ? 'sisa' : 'stok' ?>"><?= $stok <= config('Toko')->batasStokMenipis ? 'Sisa ' : 'Stok ' ?><?= $stok ?></span></div>
+                        <div class="meta"><?= ikon('tag', 13) ?><?= esc($p['kategori'] ?: 'Lainnya') ?></div>
+                        <div class="meta"><?= ikon('box', 13) ?>per <?= esc($p['satuan']) ?></div>
+                        <div class="bawah"><b class="harga"><?= rupiah($p['harga']) ?></b><a class="bt xs tambah" href="<?= site_url('produk/' . $p['id']) ?>"><?= ikon('plus', 13, 2.6) ?> Tambah</a></div>
+                    </div>
+                </article>
+            <?php endforeach; ?>
         </div>
-        <p class="text-muted small mb-0 d-none d-md-flex align-items-center gap-1">
-            <i class="bi bi-check2" aria-hidden="true"></i>Jumlah tersimpan otomatis setiap kali diubah
-        </p>
+    <?php endif; ?>
+<?php else: ?>
+
+    <!-- ===== HP ===== -->
+    <div class="hp kol g12" style="padding:8px 0 190px">
+        <?php foreach ($items as $it): $p = $it['produk']; ?>
+            <div class="cd item-krj" id="item-<?= $p['id'] ?>">
+                <?= foto_produk($p, 62, 16) ?>
+                <div class="isi1 kol g8">
+                    <div class="rw atas">
+                        <div><a class="lm b8 t15" style="text-decoration:none" href="<?= site_url('produk/' . $p['id']) ?>"><?= esc($p['nama']) ?></a><div class="mu t12"><?= rupiah($p['harga']) ?> / <?= esc($p['satuan']) ?></div></div>
+                        <?= $hapus($p, 'hapus-teks', ikon('trash', 14) . 'Hapus') ?>
+                    </div>
+                    <div class="rw">
+                        <div style="width:118px"><?= $pengatur($it) ?></div>
+                        <div class="kanan"><div class="mu t11">Subtotal</div><div class="b8"><?= rupiah($it['subtotal']) ?></div></div>
+                    </div>
+                    <?php if ($it['jumlah'] >= (int) $p['stok']): ?><div class="t12 b7 koral">Maks. <?= (int) $p['stok'] ?>, sesuai stok</div><?php endif; ?>
+                </div>
+            </div>
+        <?php endforeach; ?>
+        <div class="info-lime"><?= ikon('info', 16) ?>Ongkir dihitung di langkah berikutnya. Bayar di tempat (COD).</div>
+    </div>
+    <div class="lembar-bawah hp">
+        <div class="rw" style="margin-bottom:12px"><span class="mu">Total · <?= $barang ?> barang</span><b class="t20"><?= rupiah($total) ?></b></div>
+        <a class="geser butuh-internet" href="<?= site_url('keranjang/checkout') ?>" data-getar><span class="bul"><?= ikon('right', 20, 2.4) ?></span><span class="teks">Lanjut checkout</span><span class="panah" aria-hidden="true">› › ›</span></a>
     </div>
 
-    <div class="row g-4 align-items-start">
-        <div class="col-lg-8">
-            <div class="d-flex flex-column gap-3">
-                <?php foreach ($items as $it): $p = $it['produk']; $stok = (int) $p['stok']; ?>
-                    <div class="card krj-item" id="item-<?= (int) $p['id'] ?>">
-                        <div class="krj-baris">
-                            <div class="krj-foto tile <?= produk_warna((int) $p['id']) ?>"><?= produk_gambar($p) ?></div>
-
-                            <div class="krj-info">
-                                <div class="krj-nama"><?= esc($p['nama']) ?></div>
-                                <div class="text-muted small"><?= $rp($p['harga']) ?> / <?= esc($p['satuan']) ?><span class="d-none d-md-inline"> · stok <?= $stok ?></span></div>
-                            </div>
-
-                            <form method="post" action="<?= site_url('keranjang/ubah/' . $p['id']) ?>" class="krj-jumlah krj-form" novalidate>
-                                <?= csrf_field() ?>
-                                <div class="stepper stepper-besar">
-                                    <!-- Tombol tak terlihat: dipakai saat menekan Enter di kotak angka -->
-                                    <button type="submit" name="ubah" value="0" class="visually-hidden" tabindex="-1">Simpan jumlah</button>
-                                    <button type="submit" name="ubah" value="-1" class="stepper-btn"
-                                            aria-label="Kurangi <?= esc($p['nama'], 'attr') ?>"><i class="bi bi-dash-lg"></i></button>
-                                    <input type="number" name="jumlah" value="<?= (int) $it['jumlah'] ?>" min="0" max="<?= $stok ?>"
-                                           inputmode="numeric" class="stepper-input js-auto" aria-label="Jumlah <?= esc($p['nama'], 'attr') ?>">
-                                    <button type="submit" name="ubah" value="1" class="stepper-btn"
-                                            aria-label="Tambah <?= esc($p['nama'], 'attr') ?>" <?= $it['jumlah'] >= $stok ? 'disabled' : '' ?>><i class="bi bi-plus-lg"></i></button>
-                                </div>
-                            </form>
-
-                            <div class="krj-subtotal">
-                                <div class="text-muted small d-md-none">Subtotal</div>
-                                <strong><?= $rp($it['subtotal']) ?></strong>
-                            </div>
-
-                            <form method="post" action="<?= site_url('keranjang/hapus/' . $p['id']) ?>" class="krj-hapus krj-form">
-                                <?= csrf_field() ?>
-                                <button type="submit" class="btn btn-sm btn-hapus" aria-label="Hapus <?= esc($p['nama'], 'attr') ?>">
-                                    <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Hapus
-                                </button>
-                            </form>
-                        </div>
+    <!-- ===== Laptop ===== -->
+    <div class="lp">
+        <div class="rw" style="align-items:flex-end;margin-bottom:18px">
+            <div><h1 class="t32">Keranjang Belanja</h1><p class="mu" style="margin-top:4px"><?= count($items) ?> produk · <?= $barang ?> barang</p></div>
+            <span class="mu baris g6"><?= ikon('check', 15) ?> Jumlah tersimpan otomatis setiap kali diubah</span>
+        </div>
+        <div class="dua-kolom">
+            <div class="kol g12">
+                <?php foreach ($items as $it): $p = $it['produk']; ?>
+                    <div class="cd baris-krj-l" id="item-l-<?= $p['id'] ?>">
+                        <?= foto_produk($p, 72, 18) ?>
+                        <div><a class="lm b8 t16" style="text-decoration:none" href="<?= site_url('produk/' . $p['id']) ?>"><?= esc($p['nama']) ?></a>
+                            <div class="mu t12"><?= rupiah($p['harga']) ?> / <?= esc($p['satuan']) ?> · stok <?= (int) $p['stok'] ?></div>
+                            <?php if ($it['jumlah'] >= (int) $p['stok']): ?><div class="t12 b7 koral">Maks. <?= (int) $p['stok'] ?>, sesuai stok</div><?php endif; ?></div>
+                        <?= $pengatur($it, true) ?>
+                        <b class="kanan t17"><?= rupiah($it['subtotal']) ?></b>
+                        <?= $hapus($p, 'bt xs d', ikon('trash', 14) . ' Hapus') ?>
                     </div>
                 <?php endforeach; ?>
-            </div>
-
-            <div class="d-flex justify-content-between gap-2 gap-md-3 mt-3 mt-md-4">
-                <a href="<?= site_url('/') ?>" class="btn btn-outline-secondary flex-fill flex-md-grow-0"><i class="bi bi-chevron-left me-1"></i>Lanjut belanja</a>
-                <button type="button" class="btn btn-outline-secondary btn-kosongkan flex-fill flex-md-grow-0" data-bs-toggle="modal" data-bs-target="#modalKosongkan">
-                    <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Kosongkan<span class="d-none d-sm-inline"> keranjang</span>
-                </button>
-            </div>
-        </div>
-
-        <div class="col-lg-4">
-            <div class="card krj-ringkas d-none d-lg-block">
-                <div class="card-body">
-                    <h2 class="h4 mb-1">Ringkasan</h2>
-                    <div class="d-flex justify-content-between"><span>Subtotal (<?= $jumlahBarang ?> barang)</span><strong><?= $rp($total) ?></strong></div>
-                    <div class="d-flex justify-content-between"><span>Ongkir</span><span class="text-muted">Dihitung saat checkout</span></div>
-                    <div class="garis-putus"></div>
-                    <div class="d-flex justify-content-between align-items-center"><strong>Total</strong><span class="krj-total"><?= $rp($total) ?></span></div>
-                    <a href="<?= site_url('keranjang/checkout') ?>" class="btn btn-success btn-lg mt-1">Lanjut checkout <i class="bi bi-arrow-right ms-1"></i></a>
-                    <div class="catatan">Bayar di tempat (COD) saat barang diterima atau diambil.</div>
-                </div>
-            </div>
-            <div class="catatan d-lg-none">Ongkir dihitung di langkah berikutnya. Bayar di tempat (COD).</div>
-        </div>
-    </div>
-
-    <!-- Jendela konfirmasi sebelum mengosongkan keranjang -->
-    <div class="modal fade modal-krj" id="modalKosongkan" tabindex="-1" aria-labelledby="judulKosongkan" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-body text-center p-4">
-                    <div class="modal-krj-ikon"><i class="bi bi-trash3" aria-hidden="true"></i></div>
-                    <h2 class="h4 mt-3 mb-2" id="judulKosongkan">Kosongkan keranjang?</h2>
-                    <p class="text-muted mb-0">
-                        Semua <strong><?= count($items) ?> produk (<?= $jumlahBarang ?> barang)</strong> akan dikeluarkan dari keranjang.
-                        Langkah ini tidak bisa diurungkan.
-                    </p>
-                </div>
-                <div class="modal-footer border-0 pt-0 px-4 pb-4 gap-2">
-                    <button type="button" class="btn btn-outline-secondary flex-fill" data-bs-dismiss="modal">Tidak jadi</button>
-                    <form method="post" action="<?= site_url('keranjang/kosongkan') ?>" class="m-0 flex-fill d-flex">
-                        <?= csrf_field() ?>
-                        <button type="submit" class="btn btn-hapus flex-fill">Ya, kosongkan</button>
+                <div class="rw" style="margin-top:6px">
+                    <a class="bt o" href="<?= site_url('/') ?>"><?= ikon('back', 16) ?> Lanjut belanja</a>
+                    <form method="post" action="<?= site_url('keranjang/kosongkan') ?>" data-konfirm="Kosongkan keranjang?" data-konfirm-teks="<?= count($items) ?> produk dihapus dari keranjang." data-konfirm-ya="Ya, kosongkan" data-konfirm-ikon="bag">
+                        <?= csrf_field() ?><button type="submit" class="bt d"><?= ikon('trash', 16) ?> Kosongkan keranjang</button>
                     </form>
                 </div>
             </div>
+            <aside class="cd ringkasan-l">
+                <h2 class="t20">Ringkasan</h2>
+                <div class="rw"><span class="mu">Subtotal (<?= $barang ?> barang)</span><b><?= rupiah($total) ?></b></div>
+                <div class="rw"><span class="mu">Ongkir</span><span class="mu">Dihitung saat checkout</span></div>
+                <hr class="dv">
+                <div class="rw"><b>Total</b><b class="lm t30"><?= rupiah($total) ?></b></div>
+                <a class="geser butuh-internet" href="<?= site_url('keranjang/checkout') ?>"><span class="bul"><?= ikon('right', 20, 2.4) ?></span><span class="teks">Lanjut checkout</span><span class="panah" aria-hidden="true">› › ›</span></a>
+                <div class="info-lime t13">Bayar di tempat (COD) saat barang diterima atau diambil.</div>
+            </aside>
         </div>
-    </div>
-
-    <div class="krj-ruang d-lg-none" aria-hidden="true"></div>
-    <div class="krj-bar d-lg-none">
-        <div>
-            <div class="text-muted small">Total · <?= $jumlahBarang ?> barang</div>
-            <strong class="fs-5 text-nowrap"><?= $rp($total) ?></strong>
-        </div>
-        <a href="<?= site_url('keranjang/checkout') ?>" class="btn btn-success">Lanjut checkout</a>
     </div>
 <?php endif; ?>
+<?= $this->endSection() ?>
 
+<?= $this->section('toast') ?>
 <?php if (is_array($terhapus)): ?>
-    <div class="krj-toast" id="krjToast" role="status">
-        <span class="flex-grow-1"><?= esc($terhapus['nama']) ?> dihapus</span>
-        <form method="post" action="<?= site_url('keranjang/urungkan') ?>" class="m-0">
+    <div hidden data-toast="<?= esc($terhapus['nama'] . ' dihapus', 'attr') ?>" data-ikon="trash">
+        <form method="post" action="<?= site_url('keranjang/urungkan') ?>">
             <?= csrf_field() ?>
             <input type="hidden" name="produk_id" value="<?= (int) $terhapus['id'] ?>">
             <input type="hidden" name="jumlah" value="<?= (int) $terhapus['jumlah'] ?>">
@@ -140,28 +140,4 @@ $terhapus     = session()->getFlashdata('terhapus');
         </form>
     </div>
 <?php endif; ?>
-<?= $this->endSection() ?>
-
-<?= $this->section('scripts') ?>
-<script>
-    (function () {
-        // Jumlah langsung tersimpan saat angka diketik lalu pindah kolom
-        document.querySelectorAll('.js-auto').forEach(function (input) {
-            input.addEventListener('change', function () {
-                if (input.form.requestSubmit) { input.form.requestSubmit(); } else { input.form.submit(); }
-            });
-        });
-
-        // Cegah terkirim dua kali saat tombol ditekan cepat
-        document.querySelectorAll('.krj-form').forEach(function (form) {
-            form.addEventListener('submit', function (e) {
-                if (form.dataset.kirim) { e.preventDefault(); return; }
-                form.dataset.kirim = '1';
-            });
-        });
-
-        var toast = document.getElementById('krjToast');
-        if (toast) { setTimeout(function () { toast.hidden = true; }, 10000); }
-    })();
-</script>
 <?= $this->endSection() ?>

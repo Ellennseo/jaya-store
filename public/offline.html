@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="id" data-tema="gelap">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0C0D0B">
+    <title>Internet terputus - Jaya Store</title>
+    <script src="js/tema.js"></script>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link href="css/jaya.css" rel="stylesheet">
+</head>
+<body>
+<main class="isi" style="max-width:520px;padding-top:28px">
+    <div class="offline" role="alert">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 4.2-2.6M9.5 5.2A15 15 0 0 1 22 8.5M5 12a10 10 0 0 1 3.6-2.2M15.5 10a10 10 0 0 1 3.5 2M8.5 15.5a5 5 0 0 1 7 0"/><path d="M12 19h.01"/><path d="M3 3l18 18"/></svg>
+        <div class="isi1">
+            <b class="t15">Internet terputus</b>
+            <div class="t13 b6" style="margin-top:2px">Halaman ini belum tersimpan di HP. Keranjang kamu tetap aman tersimpan di akun.</div>
+            <div class="baris g8 bungkus" style="margin-top:10px">
+                <button type="button" class="bt s red" onclick="location.reload()">Coba lagi</button>
+                <a class="bt s o" href="./">Buka katalog terakhir</a>
+            </div>
+        </div>
+    </div>
+    <div class="kosong">
+        <span class="lingkar koral"><svg viewBox="0 0 24 24" width="42" height="42" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 4.2-2.6M9.5 5.2A15 15 0 0 1 22 8.5M5 12a10 10 0 0 1 3.6-2.2M15.5 10a10 10 0 0 1 3.5 2M8.5 15.5a5 5 0 0 1 7 0"/><path d="M12 19h.01"/><path d="M3 3l18 18"/></svg></span>
+        <h2>Tunggu sinyal kembali</h2>
+        <p>Periksa data seluler atau Wi-Fi, lalu tekan Coba lagi. Pesanan belum bisa dibuat selama internet putus.</p>
+    </div>
+</main>
+<script>window.addEventListener('online', function () { location.reload(); });</script>
+</body>
+</html>

@@ -1,183 +1,145 @@
-<?= $this->extend('layouts/main') ?>
-<?= $this->section('content') ?>
 <?php
 /**
- * Scan Nota untuk kasir dan admin (Staff\Pesanan::scan).
- * Kamera membaca kode QR di nota atau di HP pelanggan (isinya kode transaksi),
- * lalu detail pesanan terbuka otomatis setelah 2 detik.
- * Kalau kamera tidak bisa dipakai: ambil foto kode QR, atau ketik kode TRX-... / AMB-...
- * Data: $riwayat (pesanan yang di-scan hari ini oleh akun ini).
+ * Scan Nota: kamera membaca kode QR di nota atau di HP pelanggan, lalu detail pesanan terbuka otomatis.
+ * Kalau kamera tidak bisa, pakai foto kode QR atau ketik kodenya.
+ * HP: kamera layar penuh + lembar di bawah. Laptop: kamera di kiri, hasil dan riwayat di kanan.
+ * @var array $riwayat scan hari ini
  */
-$kembaliKe = site_url('staff/pesanan');
-$errors    = (array) session()->getFlashdata('errors');
+$this->extend('layouts/main');
+$this->setVar('kepala', ['judul' => 'Scan Nota', 'tab' => 'Scan', 'menu' => 'Scan Nota', 'mode' => 'tanpa', 'kelasBody' => 'hal-scan']);
+$errors = flash_errors();
+$manual = static fn (string $id): string => '<form action="' . site_url('staff/scan/buka') . '" method="get">'
+    . '<label class="lb" for="' . $id . '">Kode QR rusak atau tidak terbaca? Ketik kodenya</label>'
+    . '<div class="baris g8"><input id="' . $id . '" name="kode" class="in bulat" placeholder="TRX-... atau AMB-..." autocomplete="off" autocapitalize="characters" spellcheck="false" required>'
+    . '<button class="bt" type="submit" style="height:48px">Buka</button></div></form>'
+    . '<label class="tautan-foto"><input type="file" accept="image/*" capture="environment" class="js-foto sr">' . ikon('image', 15) . ' Atau pakai foto kode QR</label>';
+$sudut = '';
+foreach (['left:0;top:0;border-width:4px 0 0 4px;border-radius:14px 0 0 0', 'right:0;top:0;border-width:4px 4px 0 0;border-radius:0 14px 0 0',
+          'left:0;bottom:0;border-width:0 0 4px 4px;border-radius:0 0 0 14px', 'right:0;bottom:0;border-width:0 4px 4px 0;border-radius:0 0 14px 0'] as $pos) {
+    $sudut .= '<span class="sudut" style="' . $pos . '"></span>';
+}
 ?>
-
-<div class="scan-layar" id="scanLayar"
-     data-cari="<?= esc(site_url('staff/scan/cari'), 'attr') ?>">
-
-    <!-- HP: bar atas di atas gambar kamera -->
-    <div class="scan-atas">
-        <a href="<?= esc($kembaliKe) ?>" class="btn btn-ikon" aria-label="Kembali ke pesanan masuk"><i class="bi bi-chevron-left"></i></a>
-        <strong>Scan nota</strong>
-        <button type="button" class="btn btn-ikon" id="tombolSenter" aria-label="Nyalakan senter" aria-pressed="false" hidden><i class="bi bi-lightning"></i></button>
-        <span id="senterKosong" style="width: 38px"></span>
+<?= $this->section('content') ?>
+<div class="judul-l lp">
+    <div><h1>Scan Nota</h1><p class="mu">Arahkan kode QR di nota atau di HP pelanggan ke kamera. Detail pesanan terbuka otomatis.</p></div>
+    <div class="baris g10">
+        <button class="bt o" type="button" id="tombolGanti" hidden><?= ikon('swap', 17) ?> Ganti kamera</button>
+        <button class="bt d" type="button" id="tombolMati"><?= ikon('x', 16, 2.4) ?> Matikan kamera</button>
     </div>
-
-    <!-- Laptop: judul dan tombol kamera -->
-    <div class="d-none d-md-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
-        <div>
-            <h1 class="judul-hal">Scan Nota</h1>
-            <p class="sub-hal">Arahkan kode QR di nota atau di HP pelanggan ke kamera. Detail pesanan terbuka otomatis.</p>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-outline-secondary" id="tombolGanti" hidden><i class="bi bi-arrow-left-right me-1"></i>Ganti kamera</button>
-            <button type="button" class="btn btn-outline-danger" id="tombolMati"><i class="bi bi-x-lg me-1"></i>Matikan kamera</button>
-        </div>
-    </div>
-
-    <div class="row g-4 scan-baris">
-        <div class="col-lg-7 d-flex flex-column gap-3 kolom-kamera">
-            <div class="card kartu-kamera overflow-hidden">
-                <div class="scan-kamera">
-                    <video id="video" playsinline muted></video>
-                    <div class="scan-bingkai" aria-hidden="true"><i></i><i></i><i></i><i></i><div class="scan-garis" id="garisScan"></div></div>
-                    <div class="scan-petunjuk">
-                        <div class="fw-bold">Arahkan kode QR ke dalam kotak</div>
-                        <div class="small" style="color:#C9D3DF">Bisa dari nota cetak atau layar HP pelanggan</div>
-                    </div>
-                    <div class="scan-pesan" id="pesanKamera">
-                        <div>
-                            <p id="teksPesanKamera">Menyalakan kamera…</p>
-                            <button type="button" class="btn btn-success btn-sm" id="tombolNyala" hidden><i class="bi bi-camera me-1"></i>Nyalakan kamera</button>
-                            <label class="btn btn-outline-secondary btn-sm mt-2" id="tombolFotoKamera" hidden>
-                                <i class="bi bi-image me-1"></i>Ambil foto kode QR
-                                <input type="file" accept="image/*" capture="environment" class="d-none js-foto">
-                            </label>
-                        </div>
-                    </div>
-                </div>
-                <div class="scan-info">
-                    <span><span class="titik" id="titikKamera"></span><span id="statusKamera">Kamera belum aktif</span></span>
-                    <span class="text-muted">Kode QR</span>
-                </div>
-            </div>
-
-            <div class="card scan-lembar">
-                <div class="card-body p-0 p-md-3">
-                    <div class="lembar-pegangan" aria-hidden="true"></div>
-                    <?php foreach ($errors as $err): ?>
-                        <div class="alert alert-danger py-2 small d-md-none"><?= esc($err) ?></div>
-                    <?php endforeach; ?>
-                    <form method="get" action="<?= site_url('staff/scan/buka') ?>">
-                        <label for="kodeManual" class="form-label">
-                            <span class="d-none d-md-inline">Kode QR rusak atau tidak terbaca? Ketik kodenya</span>
-                            <span class="d-md-none">Tidak terbaca? Ketik kodenya</span>
-                        </label>
-                        <div class="cari">
-                            <div class="cari-isi">
-                                <input type="text" id="kodeManual" name="kode" class="form-control ps-3" placeholder="TRX-... atau AMB-..."
-                                       autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-                            </div>
-                            <button class="btn btn-success" type="submit">Buka</button>
-                        </div>
-                    </form>
-                    <label class="btn btn-link btn-sm px-0 mt-1 text-decoration-underline fw-bold">
-                        <i class="bi bi-image me-1"></i>Atau pakai foto kode QR
-                        <input type="file" accept="image/*" capture="environment" class="d-none js-foto">
-                    </label>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-5 scan-samping" id="kolomHasil">
-            <!-- Hasil scan: diisi oleh script -->
-            <div class="card mb-3" id="kartuHasil" hidden>
-                <div class="card-body">
-                    <div class="lembar-pegangan" aria-hidden="true"></div>
-                    <div id="hasilBerhasil" hidden>
-                        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                            <span class="pil pil-ada"><i class="bi bi-check-lg"></i>Pesanan ditemukan</span>
-                            <span class="text-muted small d-none d-md-inline">baru saja</span>
-                            <span class="pil d-md-none" id="hasilStatusHp"></span>
-                        </div>
-                        <div class="d-flex justify-content-between align-items-center gap-2">
-                            <div class="kode-trx fs-5" id="hasilKode"></div>
-                            <span class="pil d-none d-md-inline-flex" id="hasilStatus"></span>
-                        </div>
-                        <div class="text-muted small mt-1" id="hasilInfo"></div>
-                        <div class="garis-putus my-3"></div>
-                        <div id="hasilBarang" class="d-flex flex-column gap-2 small"></div>
-                        <div class="d-flex justify-content-between align-items-center mt-3">
-                            <strong>Total</strong><span class="harga-besar fs-5" id="hasilTotal"></span>
-                        </div>
-                        <p class="text-muted small mt-3 mb-3"><i class="bi bi-clock me-1"></i><span id="hasilHitung">Membuka detail pesanan dalam 2 detik…</span></p>
-                        <div class="d-flex gap-2">
-                            <a href="#" class="btn btn-success flex-fill" id="tombolBuka">Buka detail<span class="d-none d-md-inline"> sekarang</span></a>
-                            <button type="button" class="btn btn-outline-secondary js-lagi">Scan lagi</button>
-                        </div>
-                    </div>
-                    <div id="hasilGagal" hidden>
-                        <div class="d-flex gap-3 align-items-start mb-3">
-                            <div class="scan-hasil-ikon"><i class="bi bi-exclamation-triangle"></i></div>
-                            <div>
-                                <h2 class="h6 mb-1" id="gagalJudul">Kode QR tidak dikenali</h2>
-                                <p class="small text-muted mb-0" id="gagalTeks"></p>
-                            </div>
-                        </div>
-                        <button type="button" class="btn btn-success w-100 js-lagi">Scan lagi</button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card riwayat">
-                <div class="card-body">
-                    <h2 class="h6 mb-2">Scan hari ini</h2>
-                    <?php if (empty($riwayat)): ?>
-                        <p class="text-muted small mb-0">Belum ada. Pesanan yang di-scan akan muncul di sini.</p>
-                    <?php else: ?>
-                        <div class="riwayat-scan">
-                            <?php foreach ($riwayat as $r): ?>
-                                <a href="<?= site_url('staff/pesanan/' . $r['id']) ?>" class="d-flex justify-content-between align-items-center gap-2 py-2 text-decoration-none">
-                                    <span>
-                                        <span class="d-block fw-bold"><?= esc($r['kode_transaksi']) ?></span>
-                                        <span class="d-block text-muted small fw-medium"><?= esc($r['pelanggan'] ?? 'Pembeli langsung') ?> · <?= esc($r['jam']) ?></span>
-                                    </span>
-                                    <span class="pil status-<?= esc($r['status'], 'attr') ?>"><?= esc(status_label($r['status'], $r['metode'] ?? null)) ?></span>
-                                </a>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-    </div>
-    <canvas id="kanvas" hidden></canvas>
 </div>
+<?php if ($errors): ?>
+    <div class="kotak-peringatan lp" role="alert" style="margin-bottom:14px"><?= ikon('warn', 20, 2.2) ?><div><?php foreach ($errors as $e): ?><div><?= esc($e) ?></div><?php endforeach; ?></div></div>
+<?php endif; ?>
+
+<div class="panel-scan" id="scanLayar" data-cari="<?= site_url('staff/scan/cari') ?>">
+    <div class="kol-kamera">
+        <div class="cd kotak-kamera">
+            <div class="scan-atas hp">
+                <a class="ik" href="<?= site_url('staff/pesanan') ?>" aria-label="Kembali ke pesanan masuk"><?= ikon('back', 19) ?></a>
+                <b class="t16">Scan nota</b>
+                <button type="button" class="ik" id="tombolSenter" aria-label="Nyalakan senter" aria-pressed="false" hidden><?= ikon('flash', 19) ?></button>
+                <span id="senterKosong" style="width:44px"></span>
+            </div>
+            <div class="kamera">
+                <video id="video" playsinline muted></video>
+                <div class="bingkai" aria-hidden="true"><?= $sudut ?><span class="garis-scan" id="garisScan" hidden></span></div>
+                <div class="pesan" id="pesanKamera" hidden>
+                    <span id="teksPesanKamera"></span>
+                    <div class="baris g8 bungkus" style="justify-content:center">
+                        <button type="button" class="bt s" id="tombolNyala" hidden><?= ikon('cam', 15) ?> Nyalakan kamera</button>
+                        <label class="bt s o" id="tombolFotoKamera" hidden style="color:#F3F5EF"><input type="file" accept="image/*" capture="environment" class="js-foto sr"><?= ikon('image', 15) ?> Foto kode QR</label>
+                    </div>
+                </div>
+                <div class="petunjuk-kamera hp"><b>Arahkan kode QR ke dalam kotak</b><div class="t12" style="color:rgba(243,245,239,.78)">Bisa dari nota cetak atau layar HP pelanggan</div></div>
+            </div>
+            <div class="rw lp" style="padding:12px 18px">
+                <span class="baris g8"><span class="titik-status" id="titikKamera"></span><span id="statusKamera">Menyiapkan kamera…</span></span>
+                <span class="mu">Kode QR</span>
+            </div>
+        </div>
+        <div class="cd p18 lp"><?= $manual('kodeL') ?></div>
+    </div>
+
+    <div class="kol-hasil" id="kolomHasil">
+        <span class="gagang hp"></span>
+        <?php if ($errors): ?><div class="kotak-peringatan hp" role="alert" style="margin-bottom:12px"><?= ikon('warn', 20, 2.2) ?><div><?php foreach ($errors as $e): ?><div><?= esc($e) ?></div><?php endforeach; ?></div></div><?php endif; ?>
+        <div class="manual-hp hp"><?= $manual('kodeH') ?></div>
+
+        <div id="kartuHasil" hidden>
+            <div id="hasilBerhasil" class="cd p20 kol g10 kartu-hasil" style="border:2px solid var(--lime)">
+                <div class="rw"><span class="pl lime"><?= ikon('check', 13, 2.6) ?> Pesanan ditemukan</span><span class="mu t12">baru saja</span></div>
+                <div class="rw"><b class="t19" id="hasilKode"></b><span id="hasilStatus" class="pl"></span></div>
+                <div class="mu t13" id="hasilInfo"></div>
+                <hr class="dv">
+                <div class="kol g6 t13" id="hasilBarang"></div>
+                <div class="rw"><b>Total</b><b class="lm t22" id="hasilTotal"></b></div>
+                <div class="mu t12 baris g6"><?= ikon('clock', 14) ?> <span id="hasilHitung"></span></div>
+                <div class="baris g10"><a class="bt" id="tombolBuka" href="#" style="flex:1">Buka detail sekarang</a><button class="bt o js-lagi" type="button">Scan lagi</button></div>
+            </div>
+            <div id="hasilGagal" class="cd p20 kol g12 kartu-hasil" hidden>
+                <div class="baris g12" style="align-items:flex-start">
+                    <span class="lingkar bul-koral" style="width:46px;height:46px;border-radius:14px"><?= ikon('warn', 22) ?></span>
+                    <div><b class="t16" id="gagalJudul">Kode QR tidak dikenali</b><p class="mu t13" id="gagalTeks" style="margin-top:2px"></p></div>
+                </div>
+                <button class="bt w js-lagi" type="button">Scan lagi</button>
+            </div>
+        </div>
+
+        <div class="cd riwayat lp" style="padding:18px 20px 8px;margin-top:16px">
+            <h2 class="t15" style="margin-bottom:8px">Scan hari ini</h2>
+            <?php if (! $riwayat): ?>
+                <p class="mu t13" style="padding:4px 0 12px">Belum ada nota yang di-scan hari ini.</p>
+            <?php endif; ?>
+            <?php foreach ($riwayat as $r): ?>
+                <a class="rw" href="<?= site_url('staff/pesanan/' . $r['id']) ?>" style="padding:10px 0;border-top:1px solid var(--ln);text-decoration:none;color:var(--tx)">
+                    <div><b><?= esc($r['kode_transaksi']) ?></b><div class="mu t12"><?= esc($r['pelanggan'] ?? 'Pembeli langsung') ?> · <?= esc($r['jam']) ?></div></div>
+                    <?= pil_status($r['status'], $r['metode']) ?>
+                </a>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</div>
+<canvas id="kanvas" hidden></canvas>
+<style>
+    .panel-scan { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; }
+    .kol-kamera { display: flex; flex-direction: column; gap: 16px; }
+    .kotak-kamera { overflow: hidden; }
+    .panel-scan .kamera { height: 420px; }
+    .tautan-foto { display: inline-flex; gap: 6px; align-items: center; margin-top: 12px; font-weight: 700; font-size: calc(var(--f13) * var(--sk)); color: var(--aksen); cursor: pointer; }
+    #pesanKamera .bt.o { border-color: rgba(243,245,239,.4); }
+    @media (max-width: 991.98px) {
+        .hal-scan .isi { padding: 0; }
+        .panel-scan { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 0; background: #050605; }
+        .kol-kamera { display: contents; }
+        .kotak-kamera { flex: 1; min-height: 0; border: 0; border-radius: 0; background: #050605; position: relative; display: flex; flex-direction: column; box-shadow: none; }
+        .panel-scan .kamera { flex: 1; height: auto; }
+        .scan-atas { position: absolute; left: 0; right: 0; top: 0; z-index: 3; padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; color: #F3F5EF; }
+        .scan-atas .ik { background: rgba(26,28,25,.85); color: #F3F5EF; border-color: transparent; }
+        .petunjuk-kamera { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; color: #F3F5EF; padding: 0 18px; }
+        .kol-hasil { background: var(--sf); border-top: 1px solid var(--ln); border-radius: 28px 28px 0 0; padding: 10px 18px calc(22px + env(safe-area-inset-bottom, 0px)); max-height: 62vh; overflow-y: auto; }
+        .kol-hasil .gagang { display: block; width: 44px; height: 4px; border-radius: 4px; background: var(--ln2); margin: 0 auto 14px; }
+        .kol-hasil .in { background: var(--bg); }
+        .kartu-hasil { border: 0 !important; padding: 0 !important; background: transparent; box-shadow: none; }
+        .ada-hasil .manual-hp { display: none; }
+        .ada-hasil .petunjuk-kamera { display: none; }
+    }
+</style>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
 <script>
 (function () {
-    var layar   = document.getElementById('scanLayar');
-    var video   = document.getElementById('video');
-    var kanvas  = document.getElementById('kanvas');
+    var layar = document.getElementById('scanLayar');
+    var video = document.getElementById('video');
+    var kanvas = document.getElementById('kanvas');
     var konteks = kanvas.getContext('2d', { willReadFrequently: true });
     var URL_CARI = layar.dataset.cari;
-
     var el = function (id) { return document.getElementById(id); };
-    var aliran = null;        // MediaStream kamera
-    var kamera = [];          // daftar kamera
-    var kameraKe = 0;
-    var detektor = null;      // BarcodeDetector bawaan browser, kalau ada
-    var berjalan = false;     // sedang mencari kode QR
-    var sibuk = false;
-    var pindahTimer = null;
-    var senterNyala = false;
-    var terakhir = '';        // isi QR terakhir yang dibaca
-    var abaikanSampai = 0;    // setelah "Scan lagi", kode yang sama diabaikan sebentar
+    var aliran = null, kamera = [], kameraKe = 0, detektor = null, berjalan = false, sibuk = false;
+    var pindahTimer = null, senterNyala = false, terakhir = '', abaikanSampai = 0;
+    var IK_X = '<?= str_replace("'", "\\'", ikon('x', 16, 2.4)) ?>', IK_CAM = '<?= str_replace("'", "\\'", ikon('cam', 16)) ?>';
 
     function rupiah(n) { return 'Rp ' + Math.round(n).toLocaleString('id-ID'); }
-
     function pesanKamera(teks, opsi) {
         opsi = opsi || {};
         el('pesanKamera').hidden = !teks;
@@ -185,15 +147,12 @@ $errors    = (array) session()->getFlashdata('errors');
         el('tombolNyala').hidden = !opsi.nyala;
         el('tombolFotoKamera').hidden = !opsi.foto;
     }
-
     function statusKamera(aktif, teks) {
         el('titikKamera').classList.toggle('nyala', aktif);
         el('statusKamera').textContent = teks;
         el('garisScan').hidden = !aktif;
-        el('tombolMati').innerHTML = aktif
-            ? '<i class="bi bi-x-lg me-1"></i>Matikan kamera'
-            : '<i class="bi bi-camera me-1"></i>Nyalakan kamera';
-        el('tombolMati').className = 'btn ' + (aktif ? 'btn-outline-danger' : 'btn-success');
+        el('tombolMati').innerHTML = aktif ? IK_X + ' Matikan kamera' : IK_CAM + ' Nyalakan kamera';
+        el('tombolMati').className = 'bt ' + (aktif ? 'd' : '');
     }
 
     // Pustaka cadangan untuk browser tanpa BarcodeDetector (misalnya Chrome di Windows, Firefox)
@@ -210,7 +169,6 @@ $errors    = (array) session()->getFlashdata('errors');
         }
         return muatJsQr;
     }
-
     function siapkanDetektor() {
         if (!('BarcodeDetector' in window)) { return pastikanJsQr(); }
         return window.BarcodeDetector.getSupportedFormats().then(function (f) {
@@ -218,8 +176,6 @@ $errors    = (array) session()->getFlashdata('errors');
             return pastikanJsQr();
         }).catch(pastikanJsQr);
     }
-
-    // Baca kode QR dari video atau gambar. Hasilnya teks isi QR, atau null.
     function baca(sumber, lebar, tinggi) {
         if (detektor) {
             return detektor.detect(sumber).then(function (h) { return h.length ? h[0].rawValue : null; }).catch(function () { return null; });
@@ -232,7 +188,6 @@ $errors    = (array) session()->getFlashdata('errors');
         var h = window.jsQR ? window.jsQR(data.data, data.width, data.height, { inversionAttempts: 'attemptBoth' }) : null;
         return Promise.resolve(h ? h.data : null);
     }
-
     function putar() {
         if (!berjalan) { return; }
         if (!sibuk && video.readyState >= 2) {
@@ -244,11 +199,10 @@ $errors    = (array) session()->getFlashdata('errors');
         }
         setTimeout(putar, 180);
     }
-
     function nyalakan() {
         if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             statusKamera(false, 'Kamera tidak tersedia');
-            pesanKamera('Kamera langsung hanya bisa dipakai lewat https atau localhost. Ambil foto kode QR, atau ketik kodenya di bawah.', { foto: true });
+            pesanKamera('Kamera langsung hanya bisa dipakai lewat https atau localhost. Ambil foto kode QR, atau ketik kodenya.', { foto: true });
             return;
         }
         pesanKamera('Menyalakan kamera…');
@@ -261,7 +215,6 @@ $errors    = (array) session()->getFlashdata('errors');
             var trek = aliran.getVideoTracks()[0];
             statusKamera(true, 'Kamera aktif · ' + (trek.label || 'kamera'));
             pesanKamera('');
-            // Senter (hanya kamera belakang HP tertentu)
             var bisa = trek.getCapabilities ? trek.getCapabilities() : {};
             el('tombolSenter').hidden = !bisa.torch;
             el('senterKosong').hidden = !!bisa.torch;
@@ -279,10 +232,9 @@ $errors    = (array) session()->getFlashdata('errors');
             statusKamera(false, ditolak ? 'Izin kamera ditolak' : 'Kamera tidak ditemukan');
             pesanKamera(ditolak
                 ? 'Izin kamera ditolak. Izinkan kamera di pengaturan browser, atau pakai foto kode QR.'
-                : 'Kamera tidak bisa dinyalakan. Pakai foto kode QR, atau ketik kodenya di bawah.', { nyala: true, foto: true });
+                : 'Kamera tidak bisa dinyalakan. Pakai foto kode QR, atau ketik kodenya.', { nyala: true, foto: true });
         });
     }
-
     function matikan(diam) {
         berjalan = false;
         if (aliran) { aliran.getTracks().forEach(function (t) { t.stop(); }); aliran = null; }
@@ -292,25 +244,22 @@ $errors    = (array) session()->getFlashdata('errors');
             pesanKamera('Kamera dimatikan.', { nyala: true, foto: true });
         }
     }
-
     function tampilkanKartu(berhasil) {
         el('kartuHasil').hidden = false;
         el('hasilBerhasil').hidden = !berhasil;
         el('hasilGagal').hidden = berhasil;
-        el('kolomHasil').classList.add('ada-hasil');
+        layar.classList.add('ada-hasil');
     }
-
     function gagal(judul, teks) {
         el('gagalJudul').textContent = judul;
         el('gagalTeks').innerHTML = '';
         el('gagalTeks').appendChild(teks);
         tampilkanKartu(false);
     }
-
     function ketemu(isi) {
         berjalan = false;
         terakhir = isi;
-        if (navigator.vibrate) { navigator.vibrate(80); }
+        if (window.JayaGetar) { window.JayaGetar(80); }
         fetch(URL_CARI + '?kode=' + encodeURIComponent(isi), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (r) {
                 var jenis = r.headers.get('content-type') || '';
@@ -323,35 +272,32 @@ $errors    = (array) session()->getFlashdata('errors');
                     if (d.asing) {
                         var potong = isi.length > 24 ? isi.slice(0, 24) + '…' : isi;
                         teks.append('Isi kode QR ');
-                        var b = document.createElement('strong'); b.textContent = potong; teks.append(b);
+                        var b = document.createElement('b'); b.className = 'tx'; b.textContent = potong; teks.append(b);
                         teks.append(' bukan nota Jaya Store. Coba scan kode QR di bagian bawah nota.');
                         gagal('Kode QR tidak dikenali', teks);
                     } else {
-                        teks.textContent = d.pesan + ' Mungkin pesanan sudah dihapus atau kodenya salah ketik.';
+                        teks.textContent = d.pesan + ' Mungkin kodenya salah ketik.';
                         gagal('Pesanan tidak ditemukan', teks);
                     }
                     return;
                 }
                 el('hasilKode').textContent = d.kode;
-                ['hasilStatus', 'hasilStatusHp'].forEach(function (id) {
-                    el(id).textContent = d.label;
-                    el(id).className = el(id).className.replace(/status-\S+/g, '').trim() + ' status-' + d.status;
-                });
+                el('hasilStatus').textContent = d.label;
+                el('hasilStatus').className = 'pl st-' + d.status;
                 el('hasilInfo').textContent = [d.pelanggan, d.metode, d.kodeAmbil].filter(Boolean).join(' · ');
                 var daftar = el('hasilBarang');
                 daftar.innerHTML = '';
                 d.barang.forEach(function (b) {
                     var baris = document.createElement('div');
-                    baris.className = 'd-flex justify-content-between gap-3';
+                    baris.className = 'rw';
                     var kiri = document.createElement('span'); kiri.textContent = b.nama + ' × ' + b.jumlah;
-                    var kanan = document.createElement('span'); kanan.className = 'text-nowrap'; kanan.textContent = rupiah(b.subtotal);
+                    var kanan = document.createElement('span'); kanan.className = 'nowrap'; kanan.textContent = rupiah(b.subtotal);
                     baris.append(kiri, kanan);
                     daftar.appendChild(baris);
                 });
                 el('hasilTotal').textContent = rupiah(d.total);
                 el('tombolBuka').href = d.url;
                 tampilkanKartu(true);
-
                 var sisa = 2;
                 el('hasilHitung').textContent = 'Membuka detail pesanan dalam ' + sisa + ' detik…';
                 pindahTimer = setInterval(function () {
@@ -371,16 +317,13 @@ $errors    = (array) session()->getFlashdata('errors');
                 gagal('Pencarian gagal', teks);
             });
     }
-
     function scanLagi() {
         clearInterval(pindahTimer);
         abaikanSampai = Date.now() + 3000;
         el('kartuHasil').hidden = true;
-        el('kolomHasil').classList.remove('ada-hasil');
+        layar.classList.remove('ada-hasil');
         if (aliran) { berjalan = true; putar(); }
     }
-
-    // Foto kode QR: dipakai kalau kamera langsung tidak bisa (misalnya dibuka lewat http di HP)
     document.querySelectorAll('.js-foto').forEach(function (input) {
         input.addEventListener('change', function () {
             var file = input.files && input.files[0];
@@ -405,7 +348,6 @@ $errors    = (array) session()->getFlashdata('errors');
             gambar.src = URL.createObjectURL(file);
         });
     });
-
     document.querySelectorAll('.js-lagi').forEach(function (b) { b.addEventListener('click', scanLagi); });
     el('tombolNyala').addEventListener('click', nyalakan);
     el('tombolMati').addEventListener('click', function () { if (aliran) { matikan(); } else { nyalakan(); } });
@@ -422,7 +364,6 @@ $errors    = (array) session()->getFlashdata('errors');
         this.setAttribute('aria-pressed', senterNyala ? 'true' : 'false');
     });
     window.addEventListener('pagehide', function () { matikan(true); });
-
     nyalakan();
 })();
 </script>

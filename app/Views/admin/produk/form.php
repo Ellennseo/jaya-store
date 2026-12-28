@@ -1,110 +1,83 @@
 <?php
 /**
+ * Tambah / ubah produk (admin).
  * @var array|null $produk
  * @var array      $kategori
- * @var string     $judul
  */
+$ubah = $produk !== null;
+$p    = $produk ?? ['nama' => old('nama') ?? '', 'gambar' => null];
+$this->extend('layouts/main');
+$this->setVar('kepala', ['judul' => $ubah ? 'Ubah produk' : 'Tambah produk', 'kiri' => 'back', 'kembali' => site_url('admin/produk'), 'kanan' => 'kosong', 'tab' => 'Produk', 'menu' => 'Produk', 'tanpaTab' => true, 'errorSendiri' => true]);
+$nilai = static fn (string $k) => old($k) ?? ($produk[$k] ?? '');
+$umum  = array_filter((array) session()->getFlashdata('errors'), 'is_int', ARRAY_FILTER_USE_KEY);
+$fotoGalat = galat('gambar');
 ?>
-<?= $this->extend('layouts/main') ?>
-
 <?= $this->section('content') ?>
-<?php
-$edit   = $produk !== null;
-$action = $edit ? site_url('admin/produk/edit/' . $produk['id']) : site_url('admin/produk/tambah');
-// esc() supaya tanda kutip atau <script> di data produk tidak merusak halaman
-$nilai  = static fn (string $k, $default = '') => esc(old($k, $produk[$k] ?? $default, false));
-$kategoriDipilih = (string) old('kategori_id', $produk['kategori_id'] ?? '');
-?>
+<a class="kembali-l lp" href="<?= site_url('admin/produk') ?>"><?= ikon('back', 14) ?> Kelola produk</a>
+<h1 class="t32 lp" style="margin:8px 0 20px"><?= $ubah ? 'Ubah produk' : 'Tambah produk' ?></h1>
+<?php if ($umum): ?><div class="kotak-peringatan" role="alert" style="margin-bottom:14px"><?= ikon('warn', 20, 2.2) ?><div><?php foreach ($umum as $e): ?><div><?= esc($e) ?></div><?php endforeach; ?></div></div><?php endif; ?>
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h3 mb-0"><?= esc($judul) ?></h1>
-    <a class="btn btn-outline-secondary" href="<?= site_url('admin/produk') ?>"><i class="bi bi-arrow-left me-1"></i>Kembali ke daftar</a>
-</div>
-
-<div class="card border-0 shadow-sm" style="max-width:720px">
-    <div class="card-body p-4">
-        <form method="post" action="<?= $action ?>" enctype="multipart/form-data">
-            <?= csrf_field() ?>
-
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold" for="kode">Kode</label>
-                    <input type="text" id="kode" name="kode" value="<?= $nilai('kode') ?>" class="form-control" maxlength="20" required>
-                </div>
-                <div class="col-md-8">
-                    <label class="form-label fw-semibold" for="nama">Nama produk</label>
-                    <input type="text" id="nama" name="nama" value="<?= $nilai('nama') ?>" class="form-control" maxlength="100" required>
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label fw-semibold" for="kategori_id">Kategori</label>
-                    <select id="kategori_id" name="kategori_id" class="form-select">
-                        <option value="">Tanpa kategori</option>
-                        <?php foreach ($kategori as $k): ?>
-                            <option value="<?= $k['id'] ?>" <?= $kategoriDipilih === (string) $k['id'] ? 'selected' : '' ?>><?= esc($k['nama']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                    <div class="form-text">Belum ada yang cocok? <a href="<?= site_url('admin/kategori') ?>">Tambah kategori</a>.</div>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label fw-semibold" for="satuan">Satuan</label>
-                    <input type="text" id="satuan" name="satuan" value="<?= $nilai('satuan') ?>" class="form-control" maxlength="20" placeholder="kg, pcs, bungkus" required>
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label fw-semibold" for="harga">Harga (Rp)</label>
-                    <input type="number" id="harga" name="harga" value="<?= $nilai('harga') ?>" class="form-control" min="1" step="any" required>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label fw-semibold" for="stok">Stok</label>
-                    <input type="number" id="stok" name="stok" value="<?= $nilai('stok', 0) ?>" class="form-control" min="0" step="1" required>
-                    <?php if ($edit): ?>
-                        <div class="form-text">Untuk menambah stok dengan cepat, pakai kolom “Tambah stok” di daftar produk.</div>
-                    <?php endif; ?>
-                </div>
-
-                <div class="col-12">
-                    <label class="form-label fw-semibold" for="gambar">Foto produk</label>
-                    <?php if ($edit && ! empty($produk['gambar'])): ?>
-                        <div class="d-flex align-items-center gap-3 mb-2">
-                            <img src="<?= base_url('uploads/produk/' . $produk['gambar']) ?>" alt="Foto <?= esc($produk['nama']) ?>"
-                                 style="width:96px;height:96px;object-fit:cover;border-radius:.6rem">
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="hapus_gambar" value="1" id="hapus_gambar">
-                                <label class="form-check-label" for="hapus_gambar">Hapus foto ini</label>
-                            </div>
-                        </div>
-                    <?php endif; ?>
-                    <input type="file" id="gambar" name="gambar" class="form-control" accept="image/jpeg,image/png,image/webp">
-                    <div class="form-text">
-                        <?= $edit && ! empty($produk['gambar']) ? 'Pilih file baru untuk mengganti foto. ' : '' ?>Format JPG, PNG, atau WebP, maksimal 2 MB. Foto persegi (1:1) paling rapi.
-                    </div>
-                    <img id="pratinjau" alt="Pratinjau foto baru" class="d-none mt-2"
-                         style="width:96px;height:96px;object-fit:cover;border-radius:.6rem">
-                </div>
-            </div>
-
-            <div class="d-flex gap-2 mt-4">
-                <button class="btn btn-success px-4" type="submit"><?= $edit ? 'Simpan perubahan' : 'Simpan produk' ?></button>
-                <a class="btn btn-outline-secondary" href="<?= site_url('admin/produk') ?>">Batal</a>
-            </div>
-        </form>
+<form method="post" enctype="multipart/form-data" action="<?= site_url($ubah ? 'admin/produk/edit/' . $produk['id'] : 'admin/produk/tambah') ?>" class="dua-kolom k320" novalidate>
+    <?= csrf_field() ?>
+    <div class="cd form-produk">
+        <?= isian(['nama' => 'kode', 'label' => 'Kode', 'nilai' => $nilai('kode'), 'ph' => 'Misalnya BRS-5', 'wajib' => true, 'attr' => ' autocapitalize="characters"']) ?>
+        <?= isian(['nama' => 'nama', 'label' => 'Nama produk', 'nilai' => $nilai('nama'), 'ph' => 'Misalnya Beras 5 kg', 'wajib' => true]) ?>
+        <div>
+            <label class="lb" for="f-kategori_id">Kategori</label>
+            <select id="f-kategori_id" name="kategori_id" class="in">
+                <option value="">Tanpa kategori</option>
+                <?php foreach ($kategori as $k): ?>
+                    <option value="<?= $k['id'] ?>" <?= (string) $nilai('kategori_id') === (string) $k['id'] ? 'selected' : '' ?>><?= esc($k['nama']) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <div class="petunjuk">Belum ada yang cocok? <a href="<?= site_url('admin/kategori') ?>">Tambah kategori</a></div>
+        </div>
+        <?= isian(['nama' => 'satuan', 'label' => 'Satuan', 'nilai' => $nilai('satuan'), 'ph' => 'kg, pcs, karung', 'wajib' => true]) ?>
+        <?= isian(['nama' => 'harga', 'label' => 'Harga (Rp)', 'tipe' => 'number', 'nilai' => $nilai('harga') !== '' ? (string) (int) $nilai('harga') : '', 'wajib' => true, 'attr' => ' min="1" inputmode="numeric"']) ?>
+        <?= isian(['nama' => 'stok', 'label' => 'Stok', 'tipe' => 'number', 'nilai' => $nilai('stok'), 'wajib' => true, 'attr' => ' min="0" inputmode="numeric"', 'petunjuk' => $ubah ? 'Untuk menambah stok cepat, pakai kolom Tambah stok di daftar produk.' : 'Jumlah stok yang ada sekarang.']) ?>
+        <?= isian(['nama' => 'deskripsi', 'label' => 'Tentang produk (boleh kosong)', 'tipe' => 'textarea', 'nilai' => $nilai('deskripsi'), 'ph' => 'Misalnya: beras pandan wangi, pulen dan harum.', 'kelas' => 'penuh', 'petunjuk' => 'Tampil di halaman detail produk.']) ?>
+        <div class="penuh baris g10 lp" style="margin-top:6px"><button class="bt" type="submit"><?= $ubah ? 'Simpan perubahan' : 'Tambah produk' ?></button><a class="bt o" href="<?= site_url('admin/produk') ?>">Batal</a></div>
     </div>
-</div>
+    <div class="cd p22 kol g14 tengah" style="align-items:center;align-self:start">
+        <b>Foto produk</b>
+        <div id="pratinjau"><?= foto_produk($p, 150, 26) ?></div>
+        <label class="bt s o"><input type="file" name="gambar" accept="image/jpeg,image/png,image/webp" class="sr" id="pilihFoto"><?= ikon('upload', 15) ?> Pilih foto</label>
+        <?php if ($fotoGalat): ?><div class="pesan-salah"><?= ikon('warn', 14, 2.4) ?><?= esc($fotoGalat) ?></div><?php endif; ?>
+        <span class="mu t12">JPG, PNG, atau WebP, maksimal 2 MB.</span>
+        <?php if ($ubah && ! empty($produk['gambar'])): ?>
+            <input type="hidden" name="hapus_gambar" id="hapusGambar" value="0">
+            <button class="bt xs d" type="button" id="tombolHapusFoto">Hapus foto ini</button>
+        <?php endif; ?>
+    </div>
+    <div class="hp kol g10"><button class="bt w h50" type="submit"><?= $ubah ? 'Simpan perubahan' : 'Tambah produk' ?></button><a class="bt o w" href="<?= site_url('admin/produk') ?>">Batal</a></div>
+</form>
+<style>
+    .form-produk { padding: 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-content: start; }
+    .form-produk .penuh { grid-column: 1 / -1; }
+    @media (max-width: 991.98px) { .form-produk { grid-template-columns: minmax(0, 1fr); padding: 16px; } }
+</style>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
 <script>
-    // Pratinjau foto yang baru dipilih
-    (function () {
-        var input = document.getElementById('gambar');
-        var img   = document.getElementById('pratinjau');
-        input.addEventListener('change', function () {
-            var file = input.files && input.files[0];
-            if (!file) { img.classList.add('d-none'); return; }
-            img.src = URL.createObjectURL(file);
-            img.classList.remove('d-none');
+(function () {
+    var pilih = document.getElementById('pilihFoto'), wadah = document.getElementById('pratinjau');
+    var awal = wadah.innerHTML;
+    pilih.addEventListener('change', function () {
+        var f = pilih.files && pilih.files[0];
+        if (!f) { wadah.innerHTML = awal; return; }
+        wadah.innerHTML = '<span class="foto" style="width:150px;height:150px;border-radius:26px"><img alt="Pratinjau foto" src="' + URL.createObjectURL(f) + '"></span>';
+        var h = document.getElementById('hapusGambar'); if (h) { h.value = '0'; }
+    });
+    var hapus = document.getElementById('tombolHapusFoto');
+    if (hapus) {
+        hapus.addEventListener('click', function () {
+            document.getElementById('hapusGambar').value = '1';
+            pilih.value = '';
+            wadah.innerHTML = '<span class="foto tile tl-lain" style="width:150px;height:150px;border-radius:26px"><span class="t12 b7">Foto dihapus saat disimpan</span></span>';
+            hapus.hidden = true;
         });
-    })();
+    }
+})();
 </script>
 <?= $this->endSection() ?>

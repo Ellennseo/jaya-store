@@ -1,147 +1,100 @@
-<?= $this->extend('layouts/main') ?>
-<?= $this->section('content') ?>
 <?php
 /**
- * Halaman checkout: data pengiriman sebelum pesanan disimpan.
- * Data dari Keranjang::form(): $items, $total, $ongkirTetap, $namaDefault.
- * Dikirim ke Keranjang::checkout() (POST keranjang/checkout).
+ * Checkout: cara terima, data penerima, ringkasan, lalu "Pesan sekarang".
+ * @var array $items
+ * @var float $total
+ * @var int   $ongkir  ongkir kalau diantar (sudah memperhitungkan gratis ongkir)
+ * @var bool  $antar   pengantaran sedang diterima
+ * @var array $user
+ * @var array $alamat  alamat tersimpan (utama di atas)
  */
-$rupiah = static fn ($n) => 'Rp ' . number_format((float) $n, 0, ',', '.');
-$metode = old('metode', 'antar');
-$ongkir = $metode === 'antar' ? $ongkirTetap : 0;
+$metode   = old('metode') ?: ($antar ? 'antar' : 'ambil');
+$utama    = $alamat[0]['isi'] ?? '';
+$errors   = flash_errors();
+$this->extend('layouts/main');
+$this->setVar('kepala', ['judul' => 'Checkout', 'sub' => 'Bayar di tempat (COD)', 'kiri' => 'back', 'kembali' => site_url('keranjang'), 'labelKembali' => 'Kembali ke keranjang',
+    'kanan' => 'kosong', 'tab' => 'Keranjang', 'menu' => '', 'tanpaTab' => true, 'errorSendiri' => true]);
 ?>
+<?= $this->section('content') ?>
+<div class="lp" style="margin-bottom:18px">
+    <a class="kembali-l" href="<?= site_url('keranjang') ?>"><?= ikon('back', 14) ?> Keranjang</a>
+    <h1 class="t32" style="margin-top:8px">Checkout</h1>
+    <p class="mu" style="margin-top:4px">Bayar di tempat (COD) saat barang diterima atau diambil.</p>
+</div>
 
-<h1 class="h4 mb-1">Checkout</h1>
-<p class="text-muted mb-4">Lengkapi data penerima. Pembayaran dilakukan di tempat (COD).</p>
+<?php if ($errors): ?>
+    <div class="kotak-peringatan" role="alert" style="margin:4px 0 14px"><?= ikon('warn', 20, 2.2) ?><div><b class="judul">Periksa lagi isian di bawah</b><?php foreach ($errors as $e): ?><div><?= esc($e) ?></div><?php endforeach; ?></div></div>
+<?php endif; ?>
 
-<form method="post" action="<?= site_url('keranjang/checkout') ?>" id="form-checkout" novalidate>
+<form method="post" action="<?= site_url('keranjang/checkout') ?>" id="formCheckout" class="dua-kolom" style="padding-bottom:24px" novalidate>
     <?= csrf_field() ?>
+    <div class="kol g14">
+        <section class="cd p16 kol g10">
+            <h2 class="t15">Cara menerima pesanan</h2>
+            <label class="opsi">
+                <input type="radio" name="metode" value="antar" <?= $metode === 'antar' ? 'checked' : '' ?> <?= $antar ? '' : 'disabled' ?>>
+                <span class="bulat"></span><?= ikon('truck', 22) ?>
+                <span class="isi1"><b style="display:block">Diantar</b><span class="ket"><?= ! $antar ? 'Pengantaran sedang libur' : ($ongkir === 0 ? 'Gratis ongkir untuk belanja ini' : 'Ongkir ' . rupiah($ongkir) . ' · maksimal ' . (int) toko('jarak_maks') . ' km') ?></span></span>
+            </label>
+            <label class="opsi">
+                <input type="radio" name="metode" value="ambil" <?= $metode === 'ambil' ? 'checked' : '' ?>>
+                <span class="bulat"></span><?= ikon('store', 22) ?>
+                <span class="isi1"><b style="display:block">Ambil di toko</b><span class="ket">Tanpa ongkir, dapat kode pengambilan</span></span>
+            </label>
+        </section>
 
-    <div class="row g-4">
-        <div class="col-lg-7">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body p-4">
-
-                    <fieldset class="mb-4">
-                        <legend class="form-label fs-6 mb-2">Cara penerimaan</legend>
-                        <div class="row g-2">
-                            <div class="col-sm-6">
-                                <input type="radio" class="btn-check" name="metode" id="metode-antar" value="antar"
-                                       data-ongkir="<?= (int) $ongkirTetap ?>" <?= $metode === 'antar' ? 'checked' : '' ?>>
-                                <label class="btn btn-outline-success w-100 text-start py-2" for="metode-antar">
-                                    <i class="bi bi-truck me-1"></i> Diantar
-                                    <span class="d-block small fw-normal">Ongkir <?= $rupiah($ongkirTetap) ?></span>
-                                </label>
-                            </div>
-                            <div class="col-sm-6">
-                                <input type="radio" class="btn-check" name="metode" id="metode-ambil" value="ambil"
-                                       data-ongkir="0" <?= $metode === 'ambil' ? 'checked' : '' ?>>
-                                <label class="btn btn-outline-success w-100 text-start py-2" for="metode-ambil">
-                                    <i class="bi bi-shop me-1"></i> Ambil sendiri
-                                    <span class="d-block small fw-normal">Tanpa ongkir, dapat kode pengambilan</span>
-                                </label>
-                            </div>
-                        </div>
-                    </fieldset>
-
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label for="nama_penerima" class="form-label">Nama penerima</label>
-                            <input type="text" class="form-control" id="nama_penerima" name="nama_penerima" maxlength="100"
-                                   required autocomplete="name" value="<?= esc(old('nama_penerima', $namaDefault ?? '')) ?>">
-                        </div>
-                        <div class="col-md-6">
-                            <label for="no_hp" class="form-label">Nomor HP</label>
-                            <input type="tel" class="form-control" id="no_hp" name="no_hp" minlength="9" maxlength="16"
-                                   required autocomplete="tel" inputmode="tel" placeholder="08xxxxxxxxxx"
-                                   value="<?= esc(old('no_hp')) ?>">
-                        </div>
-
-                        <div class="col-12" id="blok-alamat"<?= $metode === 'ambil' ? ' hidden' : '' ?>>
-                            <label for="alamat" class="form-label">Alamat lengkap</label>
-                            <textarea class="form-control" id="alamat" name="alamat" rows="3" maxlength="500"
-                                      autocomplete="street-address"
-                                      placeholder="Nama jalan, nomor rumah, RT/RW, patokan"><?= esc(old('alamat')) ?></textarea>
-                            <div class="form-text">Wajib diisi kalau pesanan diantar.</div>
-                        </div>
-
-                        <div class="col-12">
-                            <label for="catatan" class="form-label">Catatan <span class="fw-normal text-muted">(boleh kosong)</span></label>
-                            <input type="text" class="form-control" id="catatan" name="catatan" maxlength="255"
-                                   placeholder="Misalnya: titip di warung sebelah" value="<?= esc(old('catatan')) ?>">
-                        </div>
-
-                        <div class="col-md-6">
-                            <label for="uang_disiapkan" class="form-label">Uang yang disiapkan <span class="fw-normal text-muted">(boleh kosong)</span></label>
-                            <div class="input-group">
-                                <span class="input-group-text">Rp</span>
-                                <input type="number" class="form-control" id="uang_disiapkan" name="uang_disiapkan"
-                                       min="1" step="1" inputmode="numeric" value="<?= esc(old('uang_disiapkan')) ?>">
-                            </div>
-                            <div class="form-text">Supaya kembaliannya bisa kami siapkan.</div>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-5">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body p-4">
-                    <h2 class="h6 mb-3">Ringkasan pesanan</h2>
-                    <ul class="list-unstyled mb-3">
-                        <?php foreach ($items as $it): $p = $it['produk']; ?>
-                            <li class="d-flex justify-content-between gap-3 mb-2">
-                                <span><?= (int) $it['jumlah'] ?>× <?= esc($p['nama']) ?></span>
-                                <span class="text-nowrap"><?= $rupiah($it['subtotal']) ?></span>
-                            </li>
+        <section class="cd p16 kol g12">
+            <h2 class="t15">Data penerima</h2>
+            <?= isian(['nama' => 'nama_penerima', 'label' => 'Nama penerima', 'nilai' => old('nama_penerima') ?? $user['nama'], 'wajib' => true, 'attr' => ' autocomplete="name"']) ?>
+            <?= isian(['nama' => 'no_hp', 'label' => 'Nomor HP', 'tipe' => 'tel', 'ph' => '08xxxxxxxxxx', 'nilai' => old('no_hp') ?? tampil_hp($user['no_hp'] ?? ''), 'wajib' => true, 'attr' => ' autocomplete="tel" inputmode="tel"']) ?>
+            <div id="bagianAlamat" class="kol g8" <?= $metode === 'antar' ? '' : 'hidden' ?>>
+                <?= isian(['nama' => 'alamat', 'label' => 'Alamat lengkap', 'tipe' => 'textarea', 'ph' => 'Nama jalan, nomor rumah, RT/RW, patokan', 'nilai' => old('alamat') ?? $utama, 'petunjuk' => 'Wajib diisi kalau pesanan diantar.', 'attr' => ' autocomplete="street-address"']) ?>
+                <?php if (count($alamat) > 1): ?>
+                    <div class="baris g6 bungkus" role="group" aria-label="Pakai alamat tersimpan">
+                        <?php foreach ($alamat as $a): ?>
+                            <button type="button" class="ch" data-isi-alamat="<?= esc($a['isi'], 'attr') ?>"><?= ikon('pin', 14) ?> <?= esc($a['label']) ?></button>
                         <?php endforeach; ?>
-                    </ul>
-                    <hr>
-                    <div class="d-flex justify-content-between mb-1">
-                        <span>Subtotal</span><span><?= $rupiah($total) ?></span>
                     </div>
-                    <div class="d-flex justify-content-between mb-2">
-                        <span>Ongkir</span><span id="teks-ongkir"><?= $rupiah($ongkir) ?></span>
-                    </div>
-                    <div class="d-flex justify-content-between fw-bold fs-5">
-                        <span>Total bayar</span><span id="teks-total"><?= $rupiah($total + $ongkir) ?></span>
-                    </div>
-                    <p class="small text-muted mt-2 mb-4">Bayar di tempat (COD) saat barang diterima atau diambil.</p>
-
-                    <button type="submit" class="btn btn-success w-100 py-2">Pesan sekarang</button>
-                    <a href="<?= site_url('keranjang') ?>" class="btn btn-outline-secondary w-100 mt-2">Kembali ke keranjang</a>
-                </div>
+                <?php endif; ?>
+                <label class="cek t13"><input type="checkbox" name="simpan_alamat" value="1" <?= $alamat ? '' : 'checked' ?>> Simpan alamat ini ke akun</label>
             </div>
-        </div>
+            <?= isian(['nama' => 'catatan', 'label' => 'Catatan (boleh kosong)', 'ph' => 'Misalnya: titip di warung sebelah']) ?>
+            <?= isian(['nama' => 'uang_disiapkan', 'label' => 'Uang yang disiapkan (boleh kosong)', 'ph' => 'Rp', 'petunjuk' => 'Supaya kembaliannya bisa disiapkan.', 'attr' => ' inputmode="numeric"']) ?>
+        </section>
     </div>
+
+    <aside class="cd p16 kol g8 ringkasan-l" style="padding:16px">
+        <h2 class="t15" style="margin-bottom:4px">Ringkasan pesanan</h2>
+        <?php foreach ($items as $it): ?>
+            <div class="rw"><span><?= esc($it['produk']['nama']) ?> <span class="mu">× <?= $it['jumlah'] ?></span></span><span class="nowrap"><?= rupiah($it['subtotal']) ?></span></div>
+        <?php endforeach; ?>
+        <div class="rw"><span class="mu">Ongkir</span><span id="teksOngkir"><?= $metode === 'antar' ? rupiah($ongkir) : rupiah(0) ?></span></div>
+        <hr class="dv" style="margin:4px 0">
+        <div class="rw"><b>Total bayar</b><b class="lm t22" id="teksTotal"><?= rupiah($total + ($metode === 'antar' ? $ongkir : 0)) ?></b></div>
+        <div class="mu t12" id="teksKembalian" hidden></div>
+        <div style="margin-top:8px">
+            <button type="submit" class="geser butuh-internet" data-getar><span class="bul"><?= ikon('right', 20, 2.4) ?></span><span class="teks">Pesan sekarang</span><span class="panah" aria-hidden="true">› › ›</span></button>
+        </div>
+        <a class="bt o w" href="<?= site_url('keranjang') ?>" style="margin-top:4px">Kembali ke keranjang</a>
+    </aside>
 </form>
-
-<script>
-// Sembunyikan alamat dan hitung ulang total saat cara penerimaan diganti.
-// Tanpa JavaScript form tetap berfungsi: server yang menentukan ongkir.
-(function () {
-    var subtotal = <?= json_encode((float) $total) ?>;
-    var blok     = document.getElementById('blok-alamat');
-    var alamat   = document.getElementById('alamat');
-    var teksOng  = document.getElementById('teks-ongkir');
-    var teksTot  = document.getElementById('teks-total');
-    var rupiah   = function (n) { return 'Rp ' + Math.round(n).toLocaleString('id-ID'); };
-
-    function perbarui() {
-        var pilih  = document.querySelector('input[name="metode"]:checked');
-        var antar  = pilih && pilih.value === 'antar';
-        var ongkir = pilih ? Number(pilih.dataset.ongkir) : 0;
-        blok.hidden     = !antar;
-        alamat.required = antar;
-        teksOng.textContent = rupiah(ongkir);
-        teksTot.textContent = rupiah(subtotal + ongkir);
-    }
-    document.querySelectorAll('input[name="metode"]').forEach(function (el) {
-        el.addEventListener('change', perbarui);
-    });
-    perbarui();
-})();
-</script>
 <?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script>
+(function () {
+    var subtotal = <?= json_encode((float) $total) ?>, ongkir = <?= json_encode((int) $ongkir) ?>;
+    var f = document.getElementById('formCheckout');
+    var alamat = document.getElementById('bagianAlamat');
+    var uang = f.querySelector('[name="uang_disiapkan"]');
+    function rupiah(n) { return 'Rp ' + Math.round(n).toLocaleString('id-ID'); }
+    function hitung() {
+        var antar = (f.querySelector('[name="metode"]:checked') || {}).value === 'antar';
+        var total = subtotal + (antar ? ongkir : 0);
+        alamat.hidden = !antar;
+        document.getElementById('teksOngkir').textContent = rupiah(antar ? ongkir : 0);
+        document.getElementById('teksTotal').textContent = rupiah(total);
+        var u = Number((uang.value || '').replace(/\D/g, ''));
+        var k = document.getElementById('teksKembalian');
+        k.hidden = !u;
+        if (u) { k.textContent = u >= total ? 'Kembalian ' + rupiah(u - total) + ' disiapkan.' : 'Uang yang disiapkan kurang ' + rupiah(total - u) + '.'; k.className = u >= total ? 'mu t12' : 't12 b7 koral';

@@ -58,3 +58,27 @@ if (! function_exists('status_berikutnya')) {
         ][$status] ?? null;
     }
 }
+if (! function_exists('status_pesan')) {
+    /** Kalimat singkat untuk pelanggan sesuai status pesanan. */
+    function status_pesan(string $status, ?string $metode = null, ?string $kodeAmbil = null): string
+    {
+        $ambil = $metode === 'ambil';
+
+        return match ($status) {
+            'dipesan'  => 'Toko sudah menerima pesanan dan akan segera memprosesnya.',
+            'diproses' => 'Kasir sedang menyiapkan pesananmu.',
+            'siap'     => $ambil ? 'Pesanan sudah siap di toko. Tunjukkan kode ' . ($kodeAmbil ?: 'QR') . ' ke kasir.' : 'Pesanan sedang diantar ke alamatmu. Siapkan uang tunai.',
+            'selesai'  => 'Pesanan selesai. Terima kasih sudah belanja.',
+            'batal'    => 'Pesanan dibatalkan.',
+            default    => '',
+        };
+    }
+}
+
+if (! function_exists('status_langkah')) {
+    /** Urutan langkah pesanan (0-3) untuk lingkaran progres dan garis waktu. Batal = -1. */
+    function status_langkah(string $status): int
+    {
+        return ['dipesan' => 0, 'diproses' => 1, 'siap' => 2, 'selesai' => 3][$status] ?? -1;
+    }
+}

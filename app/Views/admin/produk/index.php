@@ -1,195 +1,99 @@
-<?= $this->extend('layouts/main') ?>
-<?= $this->section('content') ?>
 <?php
 /**
- * Kelola Produk untuk admin (Admin\Produk::index).
- * Data: $produk (dengan nama kategori).
- * Laptop: tabel. HP: kartu per produk. Filter "Perlu restok" dan pencarian berjalan di browser.
+ * Kelola produk dan stok (admin).
+ * @var array  $produk
+ * @var string $saring  semua | restok | tersembunyi
+ * @var string $cari
+ * @var int    $batas
+ * @var int    $jumlah
+ * @var int    $restok
+ * @var int    $tersembunyi
  */
-helper('produk');
-$rp    = static fn ($n): string => 'Rp ' . number_format((float) $n, 0, ',', '.');
-$batas = (int) config('Toko')->batasStokMenipis;
-$perluRestok = count(array_filter($produk, static fn ($p) => (int) $p['stok'] <= $batas));
-
-// Label stok: [kelas pil, tulisan untuk tabel, tulisan untuk HP]
-$labelStok = static function (int $stok, string $satuan) use ($batas): array {
-    if ($stok < 1) {
-        return ['pil-habis', 'Habis', 'Habis'];
-    }
-    if ($stok <= $batas) {
-        return ['pil-sisa', $stok . ' · menipis', 'Sisa ' . $stok];
-    }
-    return ['', '', ''];
+$this->extend('layouts/main');
+$tambahHp = '<a class="ik lime" href="' . site_url('admin/produk/tambah') . '" aria-label="Tambah produk">' . ikon('plus', 19, 2.4) . '</a>';
+$this->setVar('kepala', ['judul' => 'Kelola Produk', 'sub' => $jumlah . ' produk · ' . $restok . ' perlu restok', 'kanan' => $tambahHp, 'tab' => 'Produk', 'menu' => 'Produk', 'atas' => true]);
+$url = static fn (string $s): string => site_url('admin/produk') . ($s === 'semua' ? '' : '?saring=' . $s);
+$stokSel = static function (array $p) use ($batas): string {
+    $s = (int) $p['stok'];
+    if ($s === 0) { return '<span class="pl habis">Habis</span>'; }
+    if ($s <= $batas) { return '<span class="pl sisa">' . $s . ' · menipis</span>'; }
+    return '<b>' . $s . '</b> <span class="mu t12">' . esc($p['satuan']) . '</span>';
 };
+$hapusAttr = static fn (array $p): string => ' data-konfirm="Hapus produk &quot;' . esc($p['nama'], 'attr') . '&quot;?" data-konfirm-ikon="trash" data-konfirm-ya="Ya, hapus"'
+    . ' data-konfirm-teks="' . ((int) $p['dipesan'] > 0 ? 'Produk ini pernah dipesan, jadi akan disembunyikan dari katalog supaya riwayat dan laporan tetap utuh.' : 'Produk dan fotonya dihapus permanen.') . '"';
 ?>
-
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
-    <div>
-        <h1 class="judul-hal">Kelola Produk</h1>
-        <p class="sub-hal"><?= count($produk) ?> produk · <?= $perluRestok ?> perlu restok</p>
-    </div>
-    <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-secondary d-none d-md-inline-block" href="<?= site_url('admin/kategori') ?>"><i class="bi bi-tag me-1"></i>Kelola kategori</a>
-        <a class="btn btn-success" href="<?= site_url('admin/produk/tambah') ?>"><i class="bi bi-plus-lg me-1"></i>Tambah<span class="d-none d-md-inline"> produk</span></a>
+<?= $this->section('content') ?>
+<div class="judul-l lp">
+    <div><h1>Kelola Produk</h1><p class="mu"><?= $jumlah ?> produk · <?= $restok ?> perlu restok</p></div>
+    <div class="baris g10"><a class="bt o" href="<?= site_url('admin/kategori') ?>"><?= ikon('tag', 17) ?> Kelola kategori</a><a class="bt" href="<?= site_url('admin/produk/tambah') ?>"><?= ikon('plus', 17, 2.4) ?> Tambah produk</a></div>
+</div>
+<div class="baris g10 bungkus" style="margin:4px 0 16px">
+    <form class="cari lp" action="<?= site_url('admin/produk') ?>" method="get" role="search" style="width:320px;height:46px">
+        <?= ikon('search', 18) ?><input type="search" name="cari" value="<?= esc($cari) ?>" aria-label="Cari produk" placeholder="Cari produk atau kode">
+        <?php if ($saring !== 'semua'): ?><input type="hidden" name="saring" value="<?= esc($saring, 'attr') ?>"><?php endif; ?>
+    </form>
+    <div class="baris-chip">
+        <a class="ch <?= $saring === 'semua' ? 'on' : '' ?>" href="<?= $url('semua') ?>">Semua</a>
+        <a class="ch <?= $saring === 'restok' ? 'on' : '' ?>" href="<?= $url('restok') ?>">Perlu restok<?= $restok ? ' (' . $restok . ')' : '' ?></a>
+        <?php if ($tersembunyi || $saring === 'tersembunyi'): ?><a class="ch <?= $saring === 'tersembunyi' ? 'on' : '' ?>" href="<?= $url('tersembunyi') ?>">Disembunyikan (<?= $tersembunyi ?>)</a><?php endif; ?>
     </div>
 </div>
 
-<?php if (empty($produk)): ?>
-    <div class="card">
-        <div class="card-body text-center py-5">
-            <i class="bi bi-box-seam fs-1 text-muted"></i>
-            <h2 class="h5 mt-3">Belum ada produk</h2>
-            <p class="text-muted mb-3">Tambahkan produk pertama supaya tampil di katalog.</p>
-            <a class="btn btn-success" href="<?= site_url('admin/produk/tambah') ?>">Tambah produk</a>
-        </div>
-    </div>
+<?php if (! $produk): ?>
+    <div class="kosong"><span class="lingkar"><?= ikon('box', 42, 1.8) ?></span>
+        <h2><?= $cari !== '' ? 'Produk tidak ditemukan' : ($saring === 'restok' ? 'Semua stok aman' : 'Belum ada produk') ?></h2>
+        <p><?= $saring === 'restok' ? 'Tidak ada produk dengan stok ' . $batas . ' atau kurang.' : 'Tambahkan produk supaya tampil di katalog.' ?></p>
+        <a class="bt" href="<?= site_url('admin/produk/tambah') ?>" style="margin-top:6px"><?= ikon('plus', 16, 2.4) ?> Tambah produk</a></div>
 <?php else: ?>
-    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-        <div class="cari cari-hal d-none d-md-flex">
-            <div class="cari-isi">
-                <i class="bi bi-search" aria-hidden="true"></i>
-                <input type="search" class="form-control" id="cariProduk" placeholder="Cari produk" aria-label="Cari produk">
-            </div>
-        </div>
-        <div class="chip-baris" role="group" aria-label="Saring produk">
-            <button type="button" class="chip active" data-saring="semua" aria-pressed="true">Semua</button>
-            <button type="button" class="chip" data-saring="restok" aria-pressed="false">Perlu restok</button>
-        </div>
-    </div>
-
-    <!-- Laptop: tabel -->
-    <div class="table-responsive d-none d-md-block">
-        <table class="table align-middle mb-0">
-            <thead>
-                <tr>
-                    <th scope="col">Foto</th>
-                    <th scope="col">Produk</th>
-                    <th scope="col">Kategori</th>
-                    <th scope="col">Harga</th>
-                    <th scope="col">Stok</th>
-                    <th scope="col">Tambah stok</th>
-                    <th scope="col">Aksi</th>
-                </tr>
-            </thead>
+    <div class="cd lp" style="overflow:hidden">
+        <div class="gulir-x"><table class="tb">
+            <thead><tr><th>Foto</th><th>Produk</th><th>Kategori</th><th>Harga</th><th>Stok</th><th>Tambah stok</th><th>Aksi</th></tr></thead>
             <tbody>
-            <?php foreach ($produk as $p): $stok = (int) $p['stok']; $label = $labelStok($stok, $p['satuan']); ?>
-                <tr class="baris-produk" data-nama="<?= esc(strtolower($p['nama'] . ' ' . $p['kode']), 'attr') ?>" data-restok="<?= $stok <= $batas ? '1' : '0' ?>">
-                    <td><span class="tile foto-mini <?= $stok < 1 ? 'habis' : produk_warna((int) $p['id']) ?>"><?= produk_gambar($p) ?></span></td>
-                    <td>
-                        <div class="fw-bold"><?= esc($p['nama']) ?></div>
-                        <div class="small text-muted">per <?= esc($p['satuan']) ?> · <?= esc($p['kode']) ?></div>
-                    </td>
-                    <td><?= ! empty($p['kategori']) ? esc($p['kategori']) : '<span class="text-muted">Tanpa kategori</span>' ?></td>
-                    <td class="text-nowrap"><?= $rp($p['harga']) ?></td>
-                    <td class="text-nowrap">
-                        <?php if ($label[0]): ?>
-                            <span class="pil <?= $label[0] ?>"><?= esc($label[1]) ?></span>
+            <?php foreach ($produk as $p): ?>
+                <tr>
+                    <td><?= foto_produk($p, 48, 12, (int) $p['stok'] === 0) ?></td>
+                    <td><b><?= esc($p['nama']) ?></b><div class="mu t12"><?= esc($p['kode']) ?> · per <?= esc($p['satuan']) ?></div></td>
+                    <td><?= esc($p['kategori'] ?: '-') ?></td>
+                    <td class="nowrap"><?= rupiah($p['harga']) ?></td>
+                    <td class="nowrap"><?= $stokSel($p) ?></td>
+                    <td><form method="post" action="<?= site_url('admin/produk/stok/' . $p['id']) ?>" class="baris g6"><?= csrf_field() ?>
+                        <input class="in bulat" name="jumlah" type="number" min="1" inputmode="numeric" aria-label="Tambah stok <?= esc($p['nama'], 'attr') ?>" placeholder="0" style="width:76px;height:36px;padding:0 12px" required>
+                        <button class="bt xs o" type="submit"><?= ikon('plus', 13, 2.4) ?> Stok</button></form></td>
+                    <td><div class="baris g6">
+                        <a class="bt xs o" href="<?= site_url('admin/produk/edit/' . $p['id']) ?>"><?= ikon('edit', 13) ?> Ubah</a>
+                        <?php if ($saring === 'tersembunyi'): ?>
+                            <form method="post" action="<?= site_url('admin/produk/tampilkan/' . $p['id']) ?>"><?= csrf_field() ?><button class="bt xs" type="submit">Tampilkan lagi</button></form>
                         <?php else: ?>
-                            <strong><?= $stok ?></strong> <span class="text-muted small"><?= esc($p['satuan']) ?></span>
+                            <form method="post" action="<?= site_url('admin/produk/hapus/' . $p['id']) ?>"<?= $hapusAttr($p) ?>><?= csrf_field() ?><button class="bt xs red" type="submit"><?= ikon('trash', 13) ?> Hapus</button></form>
                         <?php endif; ?>
-                    </td>
-                    <td>
-                        <form method="post" action="<?= site_url('admin/produk/stok/' . $p['id']) ?>" class="form-stok">
-                            <?= csrf_field() ?>
-                            <input type="number" name="jumlah" min="1" max="100000" class="form-control"
-                                   placeholder="0" required aria-label="Jumlah stok yang ditambahkan untuk <?= esc($p['nama'], 'attr') ?>">
-                            <button class="btn btn-sm btn-outline-secondary text-nowrap" type="submit"><i class="bi bi-plus-lg me-1"></i>Stok</button>
-                        </form>
-                    </td>
-                    <td class="text-nowrap">
-                        <div class="tabel-aksi">
-                            <a class="btn btn-sm btn-outline-secondary" href="<?= site_url('admin/produk/edit/' . $p['id']) ?>"><i class="bi bi-pencil me-1"></i>Ubah</a>
-                            <form method="post" action="<?= site_url('admin/produk/hapus/' . $p['id']) ?>"
-                                  onsubmit="return confirm('Hapus produk <?= esc($p['nama'], 'js') ?>? Tindakan ini tidak bisa dibatalkan.')">
-                                <?= csrf_field() ?>
-                                <button class="btn btn-sm btn-hapus" type="submit"><i class="bi bi-trash3 me-1"></i>Hapus</button>
-                            </form>
-                        </div>
-                    </td>
+                    </div></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
-        </table>
+        </table></div>
     </div>
 
-    <!-- HP: kartu -->
-    <div class="d-flex flex-column gap-3 d-md-none">
-        <?php foreach ($produk as $p): $stok = (int) $p['stok']; $label = $labelStok($stok, $p['satuan']); ?>
-            <article class="card baris-produk" data-nama="<?= esc(strtolower($p['nama'] . ' ' . $p['kode']), 'attr') ?>" data-restok="<?= $stok <= $batas ? '1' : '0' ?>">
-                <div class="card-body p-3">
-                    <div class="d-flex gap-3 mb-3">
-                        <span class="tile foto-mini besar <?= $stok < 1 ? 'habis' : produk_warna((int) $p['id']) ?>"><?= produk_gambar($p) ?></span>
-                        <div class="min-w-0">
-                            <div class="fw-bold"><?= esc($p['nama']) ?></div>
-                            <div class="small text-muted"><?= esc($p['kategori'] ?? 'Tanpa kategori') ?> · <?= $rp($p['harga']) ?></div>
-                            <div class="small mt-1">
-                                <?php if ($label[0]): ?>
-                                    <span class="pil <?= $label[0] ?>"><?= esc($label[2]) ?></span>
-                                <?php else: ?>
-                                    <span class="text-muted">Stok</span> <strong><?= $stok ?></strong> <span class="text-muted"><?= esc($p['satuan']) ?></span>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-                    </div>
-                    <form method="post" action="<?= site_url('admin/produk/stok/' . $p['id']) ?>" class="d-flex gap-2 mb-2">
-                        <?= csrf_field() ?>
-                        <input type="number" name="jumlah" min="1" max="100000" class="form-control" style="border-radius: 999px"
-                               placeholder="Jumlah stok masuk" required aria-label="Jumlah stok yang ditambahkan untuk <?= esc($p['nama'], 'attr') ?>">
-                        <button class="btn btn-outline-secondary text-nowrap" type="submit"><i class="bi bi-plus-lg me-1"></i>Stok</button>
-                    </form>
-                    <div class="d-flex gap-2">
-                        <a class="btn btn-outline-secondary flex-fill" href="<?= site_url('admin/produk/edit/' . $p['id']) ?>"><i class="bi bi-pencil me-1"></i>Ubah</a>
-                        <form method="post" action="<?= site_url('admin/produk/hapus/' . $p['id']) ?>" class="flex-fill d-grid"
-                              onsubmit="return confirm('Hapus produk <?= esc($p['nama'], 'js') ?>? Tindakan ini tidak bisa dibatalkan.')">
-                            <?= csrf_field() ?>
-                            <button class="btn btn-hapus" type="submit"><i class="bi bi-trash3 me-1"></i>Hapus</button>
-                        </form>
-                    </div>
+    <div class="hp kol g12">
+        <?php foreach ($produk as $p): $s = (int) $p['stok']; ?>
+            <article class="cd p14 kol g10">
+                <div class="baris g12">
+                    <?= foto_produk($p, 52, 14, $s === 0) ?>
+                    <div class="isi1"><b class="lm"><?= esc($p['nama']) ?></b><div class="mu t12"><?= esc($p['kategori'] ?: 'Tanpa kategori') ?> · <?= rupiah($p['harga']) ?></div>
+                        <div style="margin-top:3px"><?= $s === 0 ? '<span class="pl habis">Habis</span>' : ($s <= $batas ? '<span class="pl sisa">Sisa ' . $s . '</span>' : '<span class="mu t12">Stok <b class="tx">' . $s . '</b> ' . esc($p['satuan']) . '</span>') ?></div></div>
+                </div>
+                <form method="post" action="<?= site_url('admin/produk/stok/' . $p['id']) ?>" class="baris g8"><?= csrf_field() ?>
+                    <input class="in bulat" name="jumlah" type="number" min="1" inputmode="numeric" aria-label="Jumlah stok masuk <?= esc($p['nama'], 'attr') ?>" placeholder="Jumlah stok masuk" style="height:40px;background:var(--bg)" required>
+                    <button class="bt s o" type="submit"><?= ikon('plus', 14, 2.4) ?> Stok</button></form>
+                <div class="baris g8">
+                    <a class="bt s o" href="<?= site_url('admin/produk/edit/' . $p['id']) ?>" style="flex:1"><?= ikon('edit', 14) ?> Ubah</a>
+                    <?php if ($saring === 'tersembunyi'): ?>
+                        <form method="post" action="<?= site_url('admin/produk/tampilkan/' . $p['id']) ?>" style="flex:1"><?= csrf_field() ?><button class="bt s w" type="submit">Tampilkan lagi</button></form>
+                    <?php else: ?>
+                        <form method="post" action="<?= site_url('admin/produk/hapus/' . $p['id']) ?>" style="flex:1"<?= $hapusAttr($p) ?>><?= csrf_field() ?><button class="bt s red w" type="submit"><?= ikon('trash', 14) ?> Hapus</button></form>
+                    <?php endif; ?>
                 </div>
             </article>
         <?php endforeach; ?>
     </div>
-
-    <div class="card d-none mt-3" id="kosongSaring">
-        <div class="card-body text-center py-4">
-            <p class="mb-0 text-muted">Tidak ada produk yang cocok.</p>
-        </div>
-    </div>
 <?php endif; ?>
-<?= $this->endSection() ?>
-
-<?= $this->section('scripts') ?>
-<script>
-    // Saring "Perlu restok" dan cari nama produk, langsung di browser
-    (function () {
-        var baris  = [].slice.call(document.querySelectorAll('.baris-produk'));
-        var chips  = [].slice.call(document.querySelectorAll('[data-saring]'));
-        var cari   = document.getElementById('cariProduk');
-        var kosong = document.getElementById('kosongSaring');
-        var saring = 'semua';
-
-        function terapkan() {
-            var kata = cari ? cari.value.trim().toLowerCase() : '';
-            var ada = 0;
-            baris.forEach(function (el) {
-                var ok = (saring === 'semua' || el.dataset.restok === '1') && (!kata || el.dataset.nama.indexOf(kata) >= 0);
-                el.classList.toggle('d-none', !ok);
-                if (ok) { ada++; }
-            });
-            if (kosong) { kosong.classList.toggle('d-none', ada > 0); }
-        }
-
-        chips.forEach(function (chip) {
-            chip.addEventListener('click', function () {
-                saring = chip.dataset.saring;
-                chips.forEach(function (c) {
-                    c.classList.toggle('active', c === chip);
-                    c.setAttribute('aria-pressed', c === chip ? 'true' : 'false');
-                });
-                terapkan();
-            });
-        });
-        if (cari) { cari.addEventListener('input', terapkan); }
-    })();
-</script>
 <?= $this->endSection() ?>

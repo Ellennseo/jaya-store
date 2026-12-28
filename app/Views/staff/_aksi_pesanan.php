@@ -1,39 +1,25 @@
 <?php
 /**
- * Tombol aksi kasir untuk satu pesanan, sesuai statusnya:
- * dipesan -> Proses, diproses -> Tandai siap, siap -> Selesaikan, ditambah Batal selama belum selesai.
- * Warna tombol mengikuti langkahnya (kelas aksi-proses, aksi-siap, aksi-selesai di jaya.css).
- *
- * Dipakai di Pesanan Masuk (tabel dan kartu HP) dan di detail pesanan staf.
- * @var array       $t      baris transaksi (minimal id dan status)
- * @var string      $gaya   'tabel' (tombol kecil, tulisan pendek), 'kartu' (HP), atau 'detail'
- * @var string|null $hanya  null = dua-duanya, 'lanjut' = hanya langkah berikutnya, 'batal' = hanya Batal
- * @var string      $kelas  kelas tambahan untuk tombol, misalnya 'w-100'
+ * Tombol langkah berikutnya + Batal untuk satu pesanan (kasir/admin).
+ * @var array $trx
+ * @var bool  $besar  tombol ukuran biasa (detail pesanan / kartu HP), bukan kecil (tabel)
+ * @var bool  $lebar  tombol memenuhi lebar (HP)
  */
-$gaya    = $gaya ?? 'tabel';
-$hanya   = $hanya ?? null;
-$kelas   = $kelas ?? '';
-$ukuran  = $gaya === 'tabel' ? 'btn-sm' : '';
-$berikut = status_berikutnya($t['status']);
-
-$tulisan = [
-    'tabel'  => ['proses' => 'Proses', 'siap' => 'Siap', 'selesai' => 'Selesai'],
-    'kartu'  => ['proses' => 'Proses pesanan', 'siap' => 'Tandai siap', 'selesai' => 'Selesaikan'],
-    'detail' => ['proses' => 'Proses pesanan', 'siap' => 'Tandai siap', 'selesai' => 'Selesaikan pesanan'],
-][$gaya] ?? [];
+$besar  = $besar ?? false;
+$lebar  = $lebar ?? false;
+$lanjut = status_berikutnya($trx['status']);
+if (! $lanjut) {
+    return;
+}
+$label = $besar ? ['proses' => 'Proses pesanan', 'siap' => 'Tandai siap', 'selesai' => 'Selesaikan pesanan'][$lanjut[0]] : $lanjut[1];
+$uk    = $besar ? ($lebar ? 'bt w' : 'bt') : 'bt xs';
 ?>
-<?php if ($berikut && $hanya !== 'batal'): ?>
-    <form method="post" action="<?= site_url('staff/pesanan/' . $berikut[0] . '/' . $t['id']) ?>" class="m-0">
-        <?= csrf_field() ?>
-        <button class="btn <?= $ukuran ?> aksi-<?= esc($berikut[0], 'attr') ?> text-nowrap <?= esc($kelas, 'attr') ?>">
-            <?php if ($gaya === 'detail'): ?><i class="bi bi-check-lg me-1"></i><?php endif; ?><?= esc($tulisan[$berikut[0]] ?? $berikut[1]) ?>
-        </button>
-    </form>
-<?php endif; ?>
-<?php if (in_array($t['status'], status_aktif(), true) && $hanya !== 'lanjut'): ?>
-    <form method="post" action="<?= site_url('staff/pesanan/batal/' . $t['id']) ?>" class="m-0"
-          onsubmit="return confirm('Batalkan pesanan <?= esc($t['kode_transaksi'] ?? '', 'js') ?>?')">
-        <?= csrf_field() ?>
-        <button class="btn <?= $ukuran ?> btn-outline-danger <?= esc($kelas, 'attr') ?>"><?= $gaya === 'detail' ? 'Batalkan' : 'Batal' ?></button>
-    </form>
-<?php endif; ?>
+<form method="post" action="<?= site_url('staff/pesanan/' . $lanjut[0] . '/' . $trx['id']) ?>" style="<?= $lebar ? 'width:100%' : '' ?>">
+    <?= csrf_field() ?>
+    <button type="submit" class="<?= $uk ?>" data-getar><?= $lanjut[0] === 'selesai' && $besar ? ikon('check', 17, 2.6) : '' ?><?= esc($label) ?></button>
+</form>
+<form method="post" action="<?= site_url('staff/pesanan/batal/' . $trx['id']) ?>" style="<?= $lebar ? 'width:100%' : '' ?>"
+      data-konfirm="Batalkan pesanan ini?" data-konfirm-teks="Pesanan {b} dibatalkan. Pelanggan langsung melihat status Dibatalkan. Stok tidak berubah karena belum dikurangi." data-konfirm-b="<?= esc($trx['kode_transaksi'], 'attr') ?>" data-konfirm-ya="Ya, batalkan" data-konfirm-tidak="Jangan batalkan">
+    <?= csrf_field() ?>
+    <button type="submit" class="<?= $besar ? ($lebar ? 'bt d w' : 'bt d') : 'bt xs d' ?>">Batal<?= $besar ? 'kan' : '' ?></button>
+</form>

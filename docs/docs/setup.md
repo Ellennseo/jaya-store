@@ -47,5 +47,26 @@ Setelah menarik pembaruan kode (git pull), jalankan lagi:
    php spark migrate
    php spark db:seed UserSeeder
 
-Lupa password: tanpa server email, tautan reset hanya tampil di layar saat
-CI_ENVIRONMENT = development. Tautan juga dicatat di writable/logs.
+Data toko (nama, alamat, WhatsApp, jam buka, ongkir, tutup sementara) diatur
+admin di menu Toko > Data toko, tidak perlu mengubah kode.
+
+Kirim email lupa password lewat Gmail (gratis):
+1. Akun Google toko harus memakai Verifikasi 2 Langkah.
+2. Buka https://myaccount.google.com/apppasswords, buat "App password"
+   bernama Jaya Store, salin 16 hurufnya.
+3. Tambahkan di .env (jangan pernah di-commit):
+   email.fromEmail  = 'emailtoko@gmail.com'
+   email.fromName   = 'Jaya Store'
+   email.protocol   = 'smtp'
+   email.SMTPHost   = 'smtp.gmail.com'
+   email.SMTPUser   = 'emailtoko@gmail.com'
+   email.SMTPPass   = 'abcd efgh ijkl mnop'
+   email.SMTPPort   = 587
+   email.SMTPCrypto = 'tls'
+   email.mailType   = 'html'
+Tanpa pengaturan ini, saat CI_ENVIRONMENT = development link reset
+ditampilkan di layar "Cek email Anda" supaya tetap bisa dicoba.
+
+Scan Nota memakai kamera, yang hanya bisa dinyalakan lewat https atau
+localhost. Di HP lewat Wi-Fi (http://192.168.x.x) pakai "Atau pakai foto
+kode QR", atau ketik kodenya.

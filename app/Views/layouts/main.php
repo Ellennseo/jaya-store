@@ -1,185 +1,288 @@
 <?php
-$login = session()->get('logged_in');
-$role  = session()->get('role');
-$jumlahKeranjang = array_sum(session()->get('keranjang') ?? []);
+/**
+ * Kerangka semua halaman. Setiap view mengatur kepala halaman lewat:
+ *   $this->setVar('kepala', [
+ *       'judul' => 'Keranjang', 'sub' => '3 produk',      // judul di baris atas HP
+ *       'kiri'  => 'menu' | 'back' | 'kosong', 'kembali' => url,
+ *       'kanan' => 'tema' | 'kosong' | '<html>',
+ *       'mode'  => 'bar' | 'kapsul' | 'tanpa',              // bentuk kepala di HP
+ *       'tab'   => 'Katalog', 'menu' => 'Katalog',          // menu yang aktif (HP / laptop)
+ *       'cari'  => true,                                     // kolom cari di menu laptop
+ *       'polos' => true,                                     // tanpa menu (halaman masuk)
+ *       'atas'  => true,                                     // tombol kembali ke atas
+ *       'tanpaTab' => true, 'tanpaKaki' => true, 'errorSendiri' => true,
+ *   ]);
+ */
+$login  = (bool) session()->get('logged_in');
+$role   = $login ? (string) session()->get('role') : 'tamu';
+$nama   = (string) session()->get('nama');
+$email  = (string) session()->get('email');
+$nKrj   = array_sum(session()->get('keranjang') ?? []);
+$k      = ($kepala ?? []) + ['mode' => 'bar', 'kiri' => 'menu', 'kanan' => 'tema'];
+$polos  = ! empty($k['polos']);
+$path   = trim(uri_string(), '/');
+$cocok  = static fn (string $u): bool => $u === '' ? $path === '' : ($path === $u || str_starts_with($path, $u . '/'));
+$status = toko_status();
 
-// Menu aktif: '' = halaman katalog, selain itu cocokkan awal URL
-$path  = trim(uri_string(), '/');
-$aktif = static fn (string $p): string => ($p === '' ? $path === '' : str_starts_with($path, $p)) ? 'active' : '';
-
-// Menu navbar sesuai peran: [alamat, tulisan, ikon]
-$menu = match ($login ? $role : 'tamu') {
-    'pelanggan' => [['', 'Katalog', ''], ['pesanan', 'Pesanan Saya', '']],
-    'admin'     => [['dashboard', 'Dashboard', ''], ['staff/pesanan', 'Pesanan Masuk', ''], ['staff/scan', 'Scan Nota', 'bi-qr-code-scan'],
-                    ['admin/produk', 'Produk', ''], ['admin/kategori', 'Kategori', ''], ['laporan', 'Laporan', '']],
-    'kasir'     => [['dashboard', 'Dashboard', ''], ['staff/pesanan', 'Pesanan Masuk', ''], ['staff/scan', 'Scan Nota', 'bi-qr-code-scan'], ['', 'Katalog', '']],
-    'pemilik'   => [['dashboard', 'Dashboard', ''], ['laporan', 'Laporan', ''], ['', 'Katalog', '']],
-    default     => [['', 'Katalog', '']],
-};
-
-// Menu panjang (admin) baru dibuka mendatar di layar lebar, supaya tidak terlipat
-$bp = count($menu) > 4 ? 'xl' : 'lg';
-
-// Data toko diatur di app/Config/Toko.php (atau .env: toko.alamat, toko.waNomor, toko.jamBuka)
-$toko     = config('Toko');
-$waNomor  = $toko->waNomor;
-$alamat   = $toko->alamat;
-$jamBuka  = $toko->jamBuka;
-$judulTab = ! empty($judul) ? $judul . ' - Jaya Store' : 'Jaya Store';
+// Menu laptop dan laci: [tulisan, alamat, ikon]
+$menuPeran = [
+    'pelanggan' => [['Katalog', '', 'home'], ['Pesanan Saya', 'pesanan', 'receipt']],
+    'kasir'     => [['Dashboard', 'dashboard', 'chart'], ['Pesanan Masuk', 'staff/pesanan', 'receipt'], ['Scan Nota', 'staff/scan', 'scan'], ['Katalog', '', 'home']],
+    'admin'     => [['Dashboard', 'dashboard', 'chart'], ['Pesanan Masuk', 'staff/pesanan', 'receipt'], ['Scan Nota', 'staff/scan', 'scan'],
+                    ['Produk', 'admin/produk', 'box'], ['Kategori', 'admin/kategori', 'tag'], ['Laporan', 'laporan', 'list'], ['Toko', 'admin/toko', 'store']],
+    'pemilik'   => [['Dashboard', 'dashboard', 'chart'], ['Laporan', 'laporan', 'list'], ['Katalog', '', 'home']],
+    'tamu'      => [['Katalog', '', 'home']],
+][$role] ?? [['Katalog', '', 'home']];
+// Menu bawah HP: [tulisan, alamat, ikon]
+$tabPeran = [
+    'pelanggan' => [['Katalog', '', 'home'], ['Keranjang', 'keranjang', 'bag'], ['Pesanan', 'pesanan', 'receipt'], ['Akun', 'akun', 'user']],
+    'kasir'     => [['Pesanan', 'staff/pesanan', 'receipt'], ['Scan', 'staff/scan', 'scan'], ['Katalog', '', 'home'], ['Akun', 'akun', 'user']],
+    'admin'     => [['Dashboard', 'dashboard', 'chart'], ['Pesanan', 'staff/pesanan', 'receipt'], ['Produk', 'admin/produk', 'box'], ['Akun', 'akun', 'user']],
+    'pemilik'   => [['Dashboard', 'dashboard', 'chart'], ['Laporan', 'laporan', 'list'], ['Katalog', '', 'home'], ['Akun', 'akun', 'user']],
+][$role] ?? [];
+$adaTab = ! $polos && $tabPeran && empty($k['tanpaTab']) && $k['mode'] !== 'tanpa';
+$aktifTab = $k['tab'] ?? null;
+if ($aktifTab === null) {
+    foreach ($tabPeran as [$t, $u]) {
+        if ($cocok($u)) { $aktifTab = $t; }
+    }
+}
+$aktifMenu = $k['menu'] ?? null;
+if ($aktifMenu === null) {
+    foreach ($menuPeran as [$t, $u]) {
+        if ($cocok($u)) { $aktifMenu = $t; }
+    }
+}
+$judulTab = ! empty($judul) ? $judul . ' - ' . toko('nama') : toko('nama') . ' - Toko Sembako';
+// Atribut <body>: pantau status pesanan (pelanggan) dan pesanan baru (kasir/admin)
+$attrBody = ' data-sw="' . base_url('sw.js') . '"';
+if ($login) {
+    $attrBody .= ' data-user="' . (int) session()->get('user_id') . '"';
+}
+if ($role === 'pelanggan') {
+    $attrBody .= ' data-pantau-pesanan="' . site_url('pesanan/status') . '"';
+}
+if (in_array($role, ['kasir', 'admin'], true)) {
+    $terbaru = (int) (db_connect()->table('transaksi')->selectMax('id', 'm')->get()->getRow()->m ?? 0);
+    $attrBody .= ' data-pantau-kasir="' . site_url('staff/pesanan/cek') . '" data-terbaru="' . $terbaru . '"';
+    if (! empty($k['muatUlang'])) {
+        $attrBody .= ' data-muat-ulang';
+    }
+}
+$errors = flash_errors();
 ?>
 <!DOCTYPE html>
-<html lang="id" data-bs-theme="light">
+<html lang="id" data-tema="gelap">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#FFFFFF">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0C0D0B">
+    <meta name="description" content="<?= esc(toko('nama')) ?>: toko sembako. Lihat harga dan stok, pesan dari rumah, ambil di toko atau diantar. Bayar di tempat (COD).">
     <title><?= esc($judulTab) ?></title>
-
-    <!-- Pasang mode terang/gelap sebelum halaman tampil, supaya tidak berkedip -->
     <script src="<?= base_url('js/tema.js') ?>"></script>
-
+    <link rel="icon" href="<?= base_url('favicon.svg') ?>" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="<?= base_url('ikon/ikon-180.png') ?>">
+    <link rel="manifest" href="<?= base_url('manifest.webmanifest') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <?= $this->renderSection('styles') ?>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link href="<?= base_url('css/jaya.css') ?>" rel="stylesheet">
+    <?= $this->renderSection('kepala_tambahan') ?>
 </head>
-<body class="d-flex flex-column min-vh-100">
+<body class="<?= $adaTab ? 'ada-tab' : '' ?> <?= esc($k['kelasBody'] ?? '', 'attr') ?>"<?= $attrBody ?><?= ! empty($k['gayaBody']) ? ' style="' . esc($k['gayaBody'], 'attr') . '"' : '' ?>>
+<a class="lewati" href="#isi">Lewati ke isi halaman</a>
 
-<nav class="navbar navbar-expand-<?= $bp ?> sticky-top jaya-nav py-2">
-    <div class="container">
-        <a class="jaya-logo" href="<?= site_url('/') ?>" aria-label="Jaya Store, ke halaman katalog">
-            <span class="jaya-logo-mark"><i class="bi bi-bag"></i></span>
-            <span class="jaya-logo-text">Jaya Store</span>
-        </a>
+<?php if (! $polos): ?>
+    <!-- ================= Laptop: menu atas ================= -->
+    <header class="nav-l kc lp">
+        <a class="logo" href="<?= site_url('/') ?>" aria-label="<?= esc(toko('nama')) ?>, ke katalog" style="font-size:19px"><?= logo_tanda(34) ?><span><b class="jaya">Jaya</b><span class="store"> Store</span></span></a>
+        <nav class="menu" aria-label="Menu utama">
+            <?php foreach ($menuPeran as [$t, $u]): ?>
+                <a class="nl <?= $aktifMenu === $t ? 'on' : '' ?>" href="<?= site_url($u === '' ? '/' : $u) ?>" <?= $aktifMenu === $t ? 'aria-current="page"' : '' ?>><?= esc($t) ?></a>
+            <?php endforeach; ?>
+        </nav>
+        <?php if (! empty($k['cari'])): ?>
+            <form class="kolom" action="<?= site_url('/') ?>" method="get" role="search" data-memuat="#daftarProduk">
+                <?= ikon('search', 18) ?>
+                <input type="search" name="cari" value="<?= esc($cari ?? '') ?>" aria-label="Cari produk" placeholder="Cari produk, misalnya beras atau minyak">
+            </form>
+        <?php else: ?>
+            <span class="sela"></span>
+        <?php endif; ?>
+        <?= tombol_tema(44) ?>
+        <a class="ik" href="<?= site_url('pengaturan') ?>" aria-label="Pengaturan" title="Pengaturan"><?= ikon('gear', 19) ?></a>
+        <?php if ($role === 'pelanggan'): ?>
+            <a class="bt s o" href="<?= site_url('keranjang') ?>" style="position:relative" aria-label="Keranjang, <?= $nKrj ?> barang"><?= ikon('bag', 17) ?> Keranjang<?php if ($nKrj): ?><span class="badge"><?= $nKrj ?></span><?php endif; ?></a>
+        <?php endif; ?>
+        <?php if (! $login): ?>
+            <a class="bt s o" href="<?= site_url('login') ?>">Masuk</a>
+            <a class="bt s" href="<?= site_url('register') ?>">Daftar</a>
+        <?php else: ?>
+            <details class="menu-akun">
+                <summary class="bt s o" aria-label="Menu akun <?= esc($nama, 'attr') ?>"><?= ikon('user', 17) ?> <span class="nama-akun"><?= esc($nama) ?></span></summary>
+                <div class="dd">
+                    <div class="info"><b><?= esc($nama) ?></b><div class="mu t12">Masuk sebagai <?= esc($role) ?><?= $email ? ' · ' . esc($email) : '' ?></div></div>
+                    <a href="<?= site_url('akun') ?>"><?= ikon('user', 17) ?> Akun saya</a>
+                    <?php if ($role === 'pelanggan'): ?><a href="<?= site_url('pesanan') ?>"><?= ikon('receipt', 17) ?> Pesanan saya</a><?php endif; ?>
+                    <a href="<?= site_url('pengaturan') ?>"><?= ikon('gear', 17) ?> Pengaturan</a>
+                    <a class="keluar" href="<?= site_url('logout') ?>" data-konfirm="Keluar dari akun?" data-konfirm-teks="<?= $role === 'pelanggan' ? 'Keranjang tetap tersimpan di akun.' : 'Anda perlu masuk lagi untuk membuka halaman petugas.' ?>" data-konfirm-ya="Keluar" data-konfirm-ikon="logout" data-konfirm-aman="1"><?= ikon('logout', 17) ?> Keluar</a>
+                </div>
+            </details>
+        <?php endif; ?>
+    </header>
 
-        <!-- Di HP: ganti mode, keranjang, dan menu tetap terlihat -->
-        <div class="d-flex align-items-center gap-2 ms-auto d-<?= $bp ?>-none">
-            <button type="button" class="btn btn-ikon btn-tema" data-tema-ganti aria-label="Ganti mode warna">
-                <i class="bi bi-moon ikon-gelap"></i><i class="bi bi-sun ikon-terang"></i>
-            </button>
-            <?php if ($login && $role === 'pelanggan'): ?>
-                <a class="btn btn-ikon" href="<?= site_url('keranjang') ?>" aria-label="Keranjang, <?= $jumlahKeranjang ?> barang">
-                    <i class="bi bi-bag"></i>
-                    <?php if ($jumlahKeranjang > 0): ?><span class="badge"><?= $jumlahKeranjang ?></span><?php endif; ?>
-                </a>
-            <?php endif; ?>
+    <!-- ================= HP: kepala halaman ================= -->
+    <?php if ($k['mode'] === 'kapsul'): ?>
+        <header class="kepala-hp kc hp">
             <?php if ($login): ?>
-                <button class="btn btn-ikon btn-menu" type="button" data-bs-toggle="collapse" data-bs-target="#menuUtama"
-                        aria-controls="menuUtama" aria-expanded="false" aria-label="Buka menu">
-                    <i class="bi bi-list"></i><i class="bi bi-x-lg"></i>
-                </button>
+                <button type="button" class="ik" data-buka-laci aria-label="Buka menu"><?= ikon('menu', 18) ?></button>
+            <?php endif; ?>
+            <form class="kolom kc-tombol" action="<?= site_url('/') ?>" method="get" role="search" data-memuat="#daftarProduk">
+                <?= ikon('search', 17) ?>
+                <input type="search" name="cari" value="<?= esc($cari ?? '') ?>" aria-label="Cari produk" placeholder="Cari beras, minyak…" enterkeyhint="search">
+            </form>
+            <?= tombol_tema(42) ?>
+            <?php if ($role === 'pelanggan'): ?>
+                <a class="ik" href="<?= site_url('keranjang') ?>" aria-label="Keranjang, <?= $nKrj ?> barang"><?= ikon('bag', 18) ?><?php if ($nKrj): ?><span class="badge"><?= $nKrj ?></span><?php endif; ?></a>
+            <?php elseif (! $login): ?>
+                <a class="bt s" href="<?= site_url('login') ?>">Masuk</a>
+            <?php endif; ?>
+        </header>
+    <?php elseif ($k['mode'] === 'bar'): ?>
+        <div class="bar-hp hp">
+            <?php if ($k['kiri'] === 'back'): ?>
+                <a class="ik" href="<?= esc($k['kembali'] ?? site_url('/'), 'attr') ?>" aria-label="<?= esc($k['labelKembali'] ?? 'Kembali', 'attr') ?>"><?= ikon('back', 19) ?></a>
+            <?php elseif ($k['kiri'] === 'menu'): ?>
+                <button type="button" class="ik" data-buka-laci aria-label="Buka menu"><?= ikon('menu', 19) ?></button>
             <?php else: ?>
-                <a class="btn btn-success btn-sm" href="<?= site_url('login') ?>">Masuk</a>
+                <span class="kosong"></span>
+            <?php endif; ?>
+            <div class="judul">
+                <?php if (! empty($k['judul'])): ?><b><?= esc($k['judul']) ?></b><?php endif; ?>
+                <?php if (! empty($k['sub'])): ?><span><?= esc($k['sub']) ?></span><?php endif; ?>
+            </div>
+            <?php if ($k['kanan'] === 'tema'): ?>
+                <?= tombol_tema(40) ?>
+            <?php elseif ($k['kanan'] === 'kosong'): ?>
+                <span class="kosong"></span>
+            <?php else: ?>
+                <?= $k['kanan'] ?>
             <?php endif; ?>
         </div>
+    <?php endif; ?>
+<?php endif; ?>
 
-        <div class="collapse navbar-collapse" id="menuUtama">
-            <ul class="navbar-nav me-auto ms-<?= $bp ?>-4 gap-<?= $bp ?>-1">
-                <?php foreach ($menu as [$alamatMenu, $teks, $ikonMenu]): ?>
-                    <li class="nav-item">
-                        <a class="nav-link <?= $aktif($alamatMenu) ?>" href="<?= site_url($alamatMenu === '' ? '/' : $alamatMenu) ?>"
-                           <?= $aktif($alamatMenu) ? 'aria-current="page"' : '' ?>>
-                            <?php if ($ikonMenu): ?><i class="bi <?= $ikonMenu ?> me-1"></i><?php endif; ?><?= esc($teks) ?>
-                        </a>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-
-            <div class="d-flex flex-wrap align-items-center gap-2 py-3 py-<?= $bp ?>-0">
-                <button type="button" class="btn btn-ikon btn-tema d-none d-<?= $bp ?>-inline-grid" data-tema-ganti aria-label="Ganti mode warna">
-                    <i class="bi bi-moon ikon-gelap"></i><i class="bi bi-sun ikon-terang"></i>
-                </button>
-                <?php if (! $login): ?>
-                    <a class="btn btn-outline-secondary" href="<?= site_url('login') ?>">Masuk</a>
-                    <a class="btn btn-success" href="<?= site_url('register') ?>">Daftar</a>
-                <?php else: ?>
-                    <?php if ($role === 'pelanggan'): ?>
-                        <a class="btn btn-outline-secondary jaya-cart d-none d-<?= $bp ?>-inline-flex align-items-center gap-2 <?= $aktif('keranjang') ?>"
-                           href="<?= site_url('keranjang') ?>" aria-label="Keranjang, <?= $jumlahKeranjang ?> barang">
-                            <i class="bi bi-bag"></i> Keranjang
-                            <?php if ($jumlahKeranjang > 0): ?><span class="badge"><?= $jumlahKeranjang ?></span><?php endif; ?>
-                        </a>
-                    <?php endif; ?>
-
-                    <div class="dropdown">
-                        <button class="btn btn-outline-secondary jaya-user dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="bi bi-person"></i>
-                            <?= esc(session()->get('nama')) ?>
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end">
-                            <li><span class="dropdown-item-text small text-nowrap">Masuk sebagai <span class="text-capitalize"><?= esc($role) ?></span></span></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <?php if ($role === 'pelanggan'): ?>
-                                <li><a class="dropdown-item" href="<?= site_url('pesanan') ?>">Pesanan Saya</a></li>
-                            <?php else: ?>
-                                <li><a class="dropdown-item" href="<?= site_url('dashboard') ?>">Dashboard</a></li>
-                            <?php endif; ?>
-                            <li><a class="dropdown-item text-danger" href="<?= site_url('logout') ?>">Keluar</a></li>
-                        </ul>
-                    </div>
-                <?php endif; ?>
+<main id="isi" class="<?= $polos ? '' : 'isi' ?> <?= esc($k['kelasIsi'] ?? '', 'attr') ?>">
+    <?php if (! $polos): ?>
+        <div id="bannerOffline" class="offline" role="alert" hidden>
+            <?= ikon('wifioff', 22, 2.2) ?>
+            <div class="isi1">
+                <b class="t15">Internet terputus</b>
+                <div class="t13 b6" style="margin-top:2px"><?= $role === 'pelanggan' ? 'Keranjang kamu tetap aman tersimpan. ' : '' ?>Harga dan stok yang tampil bisa sudah berubah.</div>
+                <div class="baris g8 bungkus" style="margin-top:10px">
+                    <button type="button" class="bt s red" data-coba-lagi><?= ikon('refresh', 15, 2.4) ?> Coba lagi</button>
+                    <a class="bt s o" href="tel:<?= esc(nomor_wa((string) toko('wa')), 'attr') ?>"><?= ikon('phonecall', 15) ?> Telepon toko</a>
+                </div>
             </div>
         </div>
-    </div>
-</nav>
+    <?php endif; ?>
 
-<main class="flex-grow-1">
-    <div class="container py-4">
-        <?php if (session()->getFlashdata('success')): ?>
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                <?= esc(session()->getFlashdata('success')) ?>
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
-            </div>
-        <?php endif; ?>
-        <?php if (session()->getFlashdata('error')): ?>
-            <div class="alert alert-danger alert-dismissible fade show py-2" role="alert">
-                Formulir sudah kedaluwarsa. Silakan coba kirim sekali lagi.
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
-            </div>
-        <?php endif; ?>
-        <?php foreach ((array) session()->getFlashdata('errors') as $err): ?>
-            <div class="alert alert-danger alert-dismissible fade show py-2" role="alert">
-                <?= esc($err) ?>
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
-            </div>
-        <?php endforeach; ?>
+    <?php if (session()->getFlashdata('error')): ?>
+        <div class="kotak-peringatan" role="alert" style="margin-bottom:14px"><?= ikon('warn', 20, 2.2) ?><div><b class="judul">Formulir sudah kedaluwarsa</b>Silakan kirim sekali lagi.</div></div>
+    <?php endif; ?>
+    <?php if ($errors && empty($k['errorSendiri'])): ?>
+        <div class="kotak-peringatan" role="alert" style="margin-bottom:14px">
+            <?= ikon('warn', 20, 2.2) ?>
+            <div><?php foreach ($errors as $i => $e): ?><div<?= $i === 0 ? ' class="b7"' : '' ?>><?= esc($e) ?></div><?php endforeach; ?></div>
+        </div>
+    <?php endif; ?>
 
-        <?= $this->renderSection('content') ?>
-    </div>
+    <?= $this->renderSection('content') ?>
 </main>
 
-<footer class="jaya-footer mt-5">
-    <div class="container py-4 py-md-5">
-        <div class="row g-4">
-            <div class="col-md-5">
-                <div class="jaya-logo mb-3">
-                    <span class="jaya-logo-mark"><i class="bi bi-bag"></i></span>
-                    <span class="jaya-logo-text">Jaya Store</span>
+<?php if (! $polos && in_array($role, ['pelanggan', 'tamu'], true) && empty($k['tanpaKaki'])): ?>
+    <footer class="kaki lp">
+        <div class="dalam">
+            <div class="kolom1"><?= logo(17) ?><p class="mu" style="margin-top:10px">Sembako lengkap dengan harga jelas. Pesan dari rumah, ambil atau minta diantar.</p></div>
+            <div class="kolom2"><div class="lm">Kunjungi toko</div><p class="mu" style="margin-top:6px"><?= esc(toko('alamat')) ?><br><?= esc(toko_hari()) ?>, <?= esc(toko_jam()) ?></p></div>
+            <div class="kolom2"><div class="lm">Tanya lewat chat</div><a class="bt s o" href="<?= esc(wa_toko(), 'attr') ?>" target="_blank" rel="noopener" style="margin-top:10px"><?= ikon('wa', 16) ?> Chat WhatsApp</a>
+                <p class="mu t12" style="margin-top:8px">Bayar di tempat (COD) saat barang diterima atau diambil.</p></div>
+        </div>
+    </footer>
+<?php endif; ?>
+
+<?php if ($adaTab): ?>
+    <!-- ================= HP: menu bawah ================= -->
+    <nav class="tabbar kc hp" aria-label="Menu utama">
+        <?php foreach ($tabPeran as [$t, $u, $ik]): $on = $aktifTab === $t; ?>
+            <a class="tab" href="<?= site_url($u === '' ? '/' : $u) ?>" <?= $on ? 'aria-current="page"' : '' ?>>
+                <span class="ikon-tab"><?= ikon($ik, 22, $on ? 2.2 : 2) ?><?php if ($t === 'Keranjang' && $nKrj && ! $on): ?><span class="badge"><?= $nKrj ?></span><?php endif; ?></span><?= esc($t) ?>
+            </a>
+        <?php endforeach; ?>
+    </nav>
+<?php endif; ?>
+
+<?php if (! empty($k['atas'])): ?>
+    <a href="#isi" id="atasHp" class="atas-hp hp sembunyi" data-ke-atas aria-label="Kembali ke atas"><span class="bul"><?= ikon('atas', 15, 2.6) ?></span>Ke atas</a>
+    <a href="#isi" id="atasLp" class="atas-lp lp sembunyi" data-ke-atas aria-label="Kembali ke atas" title="Kembali ke atas"><?= ikon('atas', 20, 2.6) ?></a>
+<?php endif; ?>
+
+<?php if (! $polos): ?>
+    <!-- ================= Laci menu (garis tiga) ================= -->
+    <dialog id="laci" class="laci" aria-label="Menu">
+        <div class="rw" style="padding:0 4px 12px"><?= logo(17) ?><button type="button" class="ik s40" data-tutup-laci aria-label="Tutup menu"><?= ikon('x', 18) ?></button></div>
+        <?php if ($login): ?>
+            <div class="profil">
+                <span class="inisial bul-lime" style="width:44px;height:44px"><?= esc(inisial($nama)) ?></span>
+                <div class="isi1"><b><?= esc($nama) ?></b><div class="mu t12" style="overflow:hidden;text-overflow:ellipsis"><?= esc($email ?: 'Masuk sebagai ' . $role) ?></div></div>
+            </div>
+        <?php endif; ?>
+        <?php foreach ($menuPeran as [$t, $u, $ik]): ?>
+            <a class="item" href="<?= site_url($u === '' ? '/' : $u) ?>" <?= $aktifMenu === $t ? 'aria-current="page"' : '' ?>><span class="bul"><?= ikon($ik, 18, 2.2) ?></span><span class="isi1"><?= esc($t) ?></span></a>
+            <?php if ($role === 'pelanggan' && $u === ''): ?>
+                <a class="item" href="<?= site_url('keranjang') ?>" <?= $cocok('keranjang') ? 'aria-current="page"' : '' ?>><span class="bul"><?= ikon('bag', 18, 2.2) ?></span><span class="isi1">Keranjang</span><?php if ($nKrj): ?><span class="pl lime"><?= $nKrj ?></span><?php endif; ?></a>
+            <?php endif; ?>
+        <?php endforeach; ?>
+        <hr class="dv" style="margin:8px 4px">
+        <a class="item sorot" href="<?= site_url('pengaturan') ?>"><span class="bul"><?= ikon('gear', 18, 2.2) ?></span><span class="isi1">Pengaturan</span><?= ikon('chev', 16) ?></a>
+        <?php if ($login): ?>
+            <a class="item" href="<?= site_url('akun') ?>"><span class="bul"><?= ikon('user', 18, 2.2) ?></span><span class="isi1">Akun saya</span></a>
+        <?php else: ?>
+            <a class="item" href="<?= site_url('login') ?>"><span class="bul"><?= ikon('user', 18, 2.2) ?></span><span class="isi1">Masuk</span></a>
+            <a class="item" href="<?= site_url('register') ?>"><span class="bul"><?= ikon('plus', 18, 2.2) ?></span><span class="isi1">Daftar gratis</span></a>
+        <?php endif; ?>
+        <a class="item" href="<?= esc(wa_toko(), 'attr') ?>" target="_blank" rel="noopener"><span class="bul"><?= ikon('wa', 18, 2.2) ?></span><span class="isi1">Tanya toko lewat WhatsApp</span></a>
+        <span style="flex:1"></span>
+        <?php if ($login): ?>
+            <a class="item keluar" href="<?= site_url('logout') ?>" data-konfirm="Keluar dari akun?" data-konfirm-teks="<?= $role === 'pelanggan' ? 'Keranjang tetap tersimpan di akun.' : 'Anda perlu masuk lagi untuk membuka halaman petugas.' ?>" data-konfirm-ya="Keluar" data-konfirm-ikon="logout" data-konfirm-aman="1"><span class="bul"><?= ikon('logout', 18, 2.2) ?></span><span class="isi1">Keluar</span></a>
+        <?php endif; ?>
+        <div class="mu t12" style="padding:8px 6px 0"><b><?= nama_toko_html() ?></b> · Buka <?= esc(toko_jam()) ?></div>
+    </dialog>
+
+    <!-- ================= Kotak konfirmasi ================= -->
+    <dialog id="konfirm" class="konfirm" aria-labelledby="konfirmJudul" aria-describedby="konfirmTeks">
+        <div class="lembar">
+            <span class="gagang"></span>
+            <div class="badan">
+                <span id="konfirmIkon" class="lingkar bul-koral" style="width:64px;height:64px"></span>
+                <div>
+                    <h2 id="konfirmJudul" class="t20" style="margin-top:4px"></h2>
+                    <p id="konfirmTeks" class="mu t14" style="margin-top:6px"></p>
                 </div>
-                <p class="mb-0">Sembako lengkap dengan harga jelas. Pesan dari rumah, ambil atau minta diantar.</p>
             </div>
-            <div class="col-sm-6 col-md-4">
-                <h2>Kunjungi toko</h2>
-                <p class="mb-1"><i class="bi bi-geo-alt me-2"></i><?= esc($alamat) ?></p>
-                <p class="mb-0"><i class="bi bi-clock me-2"></i><?= esc($jamBuka) ?></p>
-            </div>
-            <div class="col-sm-6 col-md-3">
-                <h2>Tanya lewat chat</h2>
-                <a class="btn btn-outline-secondary btn-sm mb-2" href="https://wa.me/<?= esc($waNomor, 'url') ?>" target="_blank" rel="noopener">
-                    <i class="bi bi-whatsapp me-1"></i> Chat WhatsApp
-                </a>
-                <p class="mb-0 small">Bayar di tempat (COD) saat barang diterima atau diambil.</p>
+            <div class="aksi">
+                <button type="button" id="konfirmTidak" class="bt o">Batal</button>
+                <button type="button" id="konfirmYa" class="bt ya red">Ya</button>
             </div>
         </div>
-    </div>
-    <div class="jaya-footer-bawah">
-        <div class="container py-3">&copy; <?= date('Y') ?> Jaya Store</div>
-    </div>
-</footer>
+    </dialog>
+<?php endif; ?>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<?= $this->renderSection('scripts') ?>
-</body>
-</html>
+<div id="toastWadah" class="toast-wadah" aria-live="polite"></div>
+<?php if (session()->getFlashdata('success')): ?>
+    <div hidden data-toast="<?= esc(session()->getFlashdata('success'), 'attr') ?>"></div>
+<?php endif; ?>
+<?php if (session()->getFlashdata('ditambah')): ?>
+    <div hidden data-toast="<?= esc(session()->getFlashdata('ditambah'), 'attr') ?>" data-tautan="<?= site_url('keranjang') ?>" data-label="Lihat keranjang"></div>
+<?php endif; ?>
+<?= $this->renderSection('toast') ?>

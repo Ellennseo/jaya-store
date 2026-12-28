@@ -23,12 +23,12 @@ class Kategori extends BaseController
 
     public function tambah()
     {
-        if (! $this->validate(['nama' => 'required|max_length[50]|is_unique[kategori.nama]'])) {
-            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        if (! $this->validate(['nama' => 'required|max_length[50]|is_unique[kategori.nama]'], $this->pesan())) {
+            return $this->balik('admin/kategori')->withInput()->with('errors', $this->validator->getErrors());
         }
 
         model(KategoriModel::class)->insert(['nama' => trim((string) $this->request->getPost('nama'))]);
-        return redirect()->to('/admin/kategori')->with('success', 'Kategori berhasil ditambahkan.');
+        return redirect()->to('/admin/kategori')->with('success', 'Kategori ' . trim((string) $this->request->getPost('nama')) . ' ditambahkan.');
     }
 
     public function ubah(int $id)
@@ -38,7 +38,7 @@ class Kategori extends BaseController
             return redirect()->to('/admin/kategori')->with('errors', ['Kategori tidak ditemukan.']);
         }
 
-        if (! $this->validate(['nama' => "required|max_length[50]|is_unique[kategori.nama,id,$id]"])) {
+        if (! $this->validate(['nama' => "required|max_length[50]|is_unique[kategori.nama,id,$id]"], $this->pesan())) {
             return redirect()->to('/admin/kategori')->with('errors', $this->validator->getErrors());
         }
 
@@ -48,15 +48,24 @@ class Kategori extends BaseController
 
     public function hapus(int $id)
     {
-        $model = model(KategoriModel::class);
-        if (! $model->find($id)) {
+        $model    = model(KategoriModel::class);
+        $kategori = $model->find($id);
+        if (! $kategori) {
             return redirect()->to('/admin/kategori')->with('errors', ['Kategori tidak ditemukan.']);
         }
 
-        // Produk di kategori ini tidak ikut terhapus, hanya menjadi tanpa kategori
-        db_connect()->table('produk')->where('kategori_id', $id)->update(['kategori_id' => null]);
+        // Kategori yang masih dipakai produk tidak bisa dihapus
+        $dipakai = db_connect()->table('produk')->where('kategori_id', $id)->countAllResults();
+        if ($dipakai > 0) {
+            return redirect()->to('/admin/kategori')->with('errors', ['Kategori ' . $kategori['nama'] . ' masih dipakai ' . $dipakai . ' produk. Pindahkan produknya ke kategori lain dulu.']);
+        }
         $model->delete($id);
 
-        return redirect()->to('/admin/kategori')->with('success', 'Kategori dihapus. Produk di dalamnya menjadi tanpa kategori.');
+        return redirect()->to('/admin/kategori')->with('success', 'Kategori ' . $kategori['nama'] . ' dihapus.');
+    }
+
+    private function pesan(): array
+    {
+        return ['nama' => ['required' => 'Nama kategori wajib diisi.', 'max_length' => 'Nama kategori maksimal 50 huruf.', 'is_unique' => 'Kategori dengan nama ini sudah ada.']];
     }
 }

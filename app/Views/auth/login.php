@@ -1,131 +1,72 @@
-<!DOCTYPE html>
-<html lang="id" data-bs-theme="light">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#FFFFFF">
-    <title>Masuk - Jaya Store</title>
+<?php
+/**
+ * Masuk. Keadaan khusus: salah password (sisa percobaan), akun dikunci sementara (hitung mundur).
+ */
+$sisa   = session()->getFlashdata('salah_masuk');
+$sampai = (int) session()->getFlashdata('kunci_sampai');
+$kunci  = $sampai > time();
+$info   = session()->getFlashdata('info');
+$errors = flash_errors();
+$khusus = $sisa !== null || $kunci || $errors;
+$this->extend('layouts/main');
+$this->setVar('kepala', ['polos' => true, 'errorSendiri' => true]);
 
-    <!-- Pasang mode terang/gelap sebelum halaman tampil -->
-    <script src="<?= base_url('js/tema.js') ?>"></script>
+ob_start(); ?>
+<form method="post" action="<?= site_url('login') ?>" novalidate>
+    <?= csrf_field() ?>
+    <?php if ($info): ?>
+        <div class="kotak-info"><?= ikon('info', 18, 2.2) ?><span><?= esc($info) ?></span></div>
+    <?php endif; ?>
+    <?php if ($kunci): ?>
+        <div class="kotak-peringatan" role="alert"><?= ikon('lock', 20, 2.2) ?><div><b class="judul">Akun dikunci sementara</b>Terlalu banyak percobaan masuk yang salah. Demi keamanan, coba lagi dalam <b id="hitungKunci" data-sampai="<?= $sampai ?>"><?= gmdate('i:s', $sampai - time()) ?></b> menit.</div></div>
+    <?php elseif ($sisa !== null): ?>
+        <div class="kotak-peringatan" role="alert"><?= ikon('warn', 20, 2.2) ?><div><b class="judul">Email atau password salah</b>Periksa lagi, lalu coba masuk. Sisa <b><?= (int) $sisa ?> kali</b> percobaan sebelum akun dikunci <?= 15 ?> menit.</div></div>
+    <?php elseif ($errors): ?>
+        <div class="kotak-peringatan" role="alert"><?= ikon('warn', 20, 2.2) ?><div><?php foreach ($errors as $e): ?><div><?= esc($e) ?></div><?php endforeach; ?></div></div>
+    <?php endif; ?>
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link href="<?= base_url('css/jaya.css') ?>" rel="stylesheet">
-</head>
-<body>
-<div class="container-fluid p-0">
-    <div class="row g-0 auth-wrap">
+    <?= isian(['nama' => 'email', 'label' => 'Email', 'tipe' => 'email', 'ph' => 'nama@email.com', 'wajib' => true, 'attr' => ' autocomplete="email" inputmode="email"' . ($kunci || $sisa !== null ? '' : ' autofocus')]) ?>
 
-        <!-- Kiri: pesan brand (hanya laptop) -->
-        <aside class="col-lg-5 auth-aside d-none d-lg-flex flex-column justify-content-between p-5">
-            <a class="jaya-logo" href="<?= site_url('/') ?>" aria-label="Jaya Store, ke halaman katalog">
-                <span class="jaya-logo-mark"><i class="bi bi-bag"></i></span>
-                <span class="jaya-logo-text">Jaya Store</span>
-            </a>
-            <div>
-                <h2 class="display-6 mb-4">Belanja kebutuhan harian, lebih mudah.</h2>
-                <ul class="auth-poin fs-5">
-                    <li><i class="bi bi-check-lg"></i><span>Lihat harga dan stok langsung, tanpa perlu bertanya.</span></li>
-                    <li><i class="bi bi-check-lg"></i><span>Kumpulkan belanjaan di keranjang, pesan sekali jalan.</span></li>
-                    <li><i class="bi bi-check-lg"></i><span>Pantau status pesanan Anda kapan saja.</span></li>
-                </ul>
-            </div>
-            <div class="small fw-semibold">&copy; <?= date('Y') ?> Jaya Store</div>
-        </aside>
+    <?php if ($kunci): ?>
+        <div><label class="lb" for="f-password">Password</label><input id="f-password" class="in" type="password" disabled placeholder="Tunggu sampai waktu habis"></div>
+        <button class="bt w mati" type="button" disabled style="height:58px"><?= ikon('clock', 17) ?> Bisa masuk lagi pukul <?= date('H.i', $sampai) ?></button>
+        <div class="kotak-info"><?= ikon('lock', 18, 2.2) ?><span>Lupa password? Buat password baru sekarang tanpa perlu menunggu. <a href="<?= site_url('lupa-password') ?>" class="b8">Buat password baru</a></span></div>
+    <?php else: ?>
+        <div>
+            <div class="rw" style="margin-bottom:6px"><label class="lb" for="f-password" style="margin:0">Password</label><?php if ($sisa === null): ?><a href="<?= site_url('lupa-password') ?>" class="t12 b7">Lupa password?</a><?php endif; ?></div>
+            <?= isian(['nama' => 'password', 'tipe' => 'password', 'wajib' => true, 'galat' => $sisa !== null ? 'Email atau password tidak cocok.' : null, 'attr' => ' autocomplete="current-password"' . ($sisa !== null ? ' autofocus' : '')]) ?>
+        </div>
+        <?php if ($sisa !== null): ?>
+            <a href="<?= site_url('lupa-password') ?>" class="t13 b7" style="margin-top:-4px">Lupa password? Buat yang baru</a>
+        <?php else: ?>
+            <label class="cek"><input type="checkbox" name="ingat" value="1" <?= old('ingat') ? 'checked' : '' ?>> Ingat saya selama 30 hari</label>
+        <?php endif; ?>
+        <button type="submit" class="geser"><span class="bul"><?= ikon('right', 20, 2.4) ?></span><span class="teks"><?= $sisa !== null ? 'Coba masuk lagi' : 'Masuk' ?></span><span class="panah" aria-hidden="true">› › ›</span></button>
+    <?php endif; ?>
+</form>
+<?php $isi = ob_get_clean(); ?>
+<?= $this->section('content') ?>
+<?= view('auth/_bingkai', [
+    'tinggi' => $khusus ? 210 : 323,
+    'judul1' => $khusus ? 'Masuk' : 'Belanja sembako?', 'judul2' => $khusus ? 'ke akun Anda' : 'Pesan cepat.',
+    'sub'    => $khusus ? 'Pakai email yang didaftarkan.' : 'Harga jelas, ambil di toko atau diantar.',
+    'judulL' => 'Masuk ke akun Anda', 'subL' => 'Pakai email yang didaftarkan.',
+    'isi'    => $isi,
+    'bawah'  => '<p class="mu tengah" style="margin-top:18px">Belum punya akun? <a href="' . site_url('register') . '" class="b8">Daftar gratis</a></p>',
+]) ?>
+<?= $this->endSection() ?>
 
-        <!-- Kanan: form -->
-        <main class="col-lg-7 d-flex flex-column align-items-center justify-content-lg-center p-3 p-md-5 position-relative">
-            <div class="auth-atas d-none d-lg-block">
-                <button type="button" class="btn btn-ikon btn-tema" data-tema-ganti aria-label="Ganti mode warna">
-                    <i class="bi bi-moon ikon-gelap"></i><i class="bi bi-sun ikon-terang"></i>
-                </button>
-            </div>
-
-            <div class="auth-form">
-                <div class="d-flex d-lg-none justify-content-between align-items-center mb-3">
-                    <a class="jaya-logo" href="<?= site_url('/') ?>" aria-label="Jaya Store, ke halaman katalog">
-                        <span class="jaya-logo-mark"><i class="bi bi-bag"></i></span>
-                        <span class="jaya-logo-text">Jaya Store</span>
-                    </a>
-                    <button type="button" class="btn btn-ikon btn-tema" data-tema-ganti aria-label="Ganti mode warna">
-                        <i class="bi bi-moon ikon-gelap"></i><i class="bi bi-sun ikon-terang"></i>
-                    </button>
-                </div>
-                <div class="auth-ringkas d-lg-none mb-4">
-                    <h2>Belanja kebutuhan harian, lebih mudah.</h2>
-                    <ul class="auth-poin">
-                        <li><i class="bi bi-check-lg"></i><span>Lihat harga dan stok langsung</span></li>
-                        <li class="mb-0"><i class="bi bi-check-lg"></i><span>Pesan sekali jalan, bayar di tempat</span></li>
-                    </ul>
-                </div>
-
-                <h1 class="judul-hal">Masuk ke akun Anda</h1>
-                <p class="sub-hal mb-4">Pakai email yang didaftarkan.</p>
-
-                <?php if (session()->getFlashdata('success')): ?>
-                    <div class="alert alert-success" role="alert"><?= esc(session()->getFlashdata('success')) ?></div>
-                <?php endif; ?>
-                <?php if (session()->getFlashdata('error')): // dari filter CSRF ?>
-                    <div class="alert alert-danger py-2" role="alert">Formulir sudah kedaluwarsa. Silakan coba masuk sekali lagi.</div>
-                <?php endif; ?>
-                <?php foreach ((array) session()->getFlashdata('errors') as $err): ?>
-                    <div class="alert alert-danger py-2" role="alert"><?= esc($err) ?></div>
-                <?php endforeach; ?>
-
-                <form method="post" action="<?= site_url('login') ?>">
-                    <?= csrf_field() ?>
-                    <div class="mb-3">
-                        <label class="form-label" for="email">Email</label>
-                        <input type="email" id="email" name="email" value="<?= esc(old('email')) ?>"
-                               class="form-control" placeholder="nama@email.com"
-                               autocomplete="email" autofocus required>
-                    </div>
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-baseline">
-                            <label class="form-label" for="password">Password</label>
-                            <a class="small tautan-garis" href="<?= site_url('lupa-password') ?>">Lupa password?</a>
-                        </div>
-                        <div class="isian-sandi">
-                            <input type="password" id="password" name="password"
-                                   class="form-control" placeholder="Masukkan password"
-                                   autocomplete="current-password" required>
-                            <button class="btn-mata" type="button" data-toggle-password="password"
-                                    aria-label="Tampilkan password" aria-pressed="false">
-                                <i class="bi bi-eye"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="form-check mb-4">
-                        <input class="form-check-input" type="checkbox" id="ingat" name="ingat" value="1" <?= old('ingat') ? 'checked' : '' ?>>
-                        <label class="form-check-label fw-semibold" for="ingat">Ingat saya selama 30 hari</label>
-                    </div>
-                    <button class="btn btn-success w-100" type="submit">Masuk</button>
-                </form>
-
-                <p class="text-center text-muted mt-4 mb-2">Belum punya akun? <a class="tautan-garis" href="<?= site_url('register') ?>">Daftar gratis</a></p>
-                <p class="text-center mb-0">
-                    <a class="small text-muted text-decoration-none" href="<?= site_url('/') ?>"><i class="bi bi-arrow-left me-1"></i>Kembali ke katalog</a>
-                </p>
-            </div>
-        </main>
-
-    </div>
-</div>
-
+<?= $this->section('scripts') ?>
 <script>
-    // Tampilkan / sembunyikan password
-    document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
-        var input = document.getElementById(btn.dataset.togglePassword);
-        var icon  = btn.querySelector('i');
-        btn.addEventListener('click', function () {
-            var tampil = input.type === 'password';
-            input.type = tampil ? 'text' : 'password';
-            icon.className = tampil ? 'bi bi-eye-slash' : 'bi bi-eye';
-            btn.setAttribute('aria-pressed', tampil ? 'true' : 'false');
-            btn.setAttribute('aria-label', tampil ? 'Sembunyikan password' : 'Tampilkan password');
-        });
-    });
+(function () {
+    var h = document.getElementById('hitungKunci');
+    if (!h) { return; }
+    var sampai = Number(h.dataset.sampai) * 1000, selisih = Date.now() - <?= time() ?> * 1000;
+    setInterval(function () {
+        var sisa = Math.max(0, Math.round((sampai - (Date.now() - selisih)) / 1000));
+        h.textContent = String(Math.floor(sisa / 60)).padStart(2, '0') + ':' + String(sisa % 60).padStart(2, '0');
+        if (sisa === 0) { window.location.href = window.location.pathname; }
+    }, 1000);
+})();
 </script>
-</body>
-</html>
+<?= $this->endSection() ?>
