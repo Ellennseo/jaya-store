@@ -97,4 +97,18 @@ $this->setVar('kepala', ['judul' => 'Checkout', 'sub' => 'Bayar di tempat (COD)'
         var u = Number((uang.value || '').replace(/\D/g, ''));
         var k = document.getElementById('teksKembalian');
         k.hidden = !u;
-        if (u) { k.textContent = u >= total ? 'Kembalian ' + rupiah(u - total) + ' disiapkan.' : 'Uang yang disiapkan kurang ' + rupiah(total - u) + '.'; k.className = u >= total ? 'mu t12' : 't12 b7 koral';
+        if (u) { k.textContent = u >= total ? 'Kembalian ' + rupiah(u - total) + ' disiapkan.' : 'Uang yang disiapkan kurang ' + rupiah(total - u) + '.'; k.className = u >= total ? 'mu t12' : 't12 b7 koral'; }
+    }
+    f.addEventListener('change', hitung);
+    uang.addEventListener('input', function () {
+        var d = uang.value.replace(/\D/g, '');
+        uang.value = d ? Number(d).toLocaleString('id-ID') : '';
+        hitung();
+    });
+    [].forEach.call(document.querySelectorAll('[data-isi-alamat]'), function (b) {
+        b.addEventListener('click', function () { f.querySelector('[name="alamat"]').value = b.getAttribute('data-isi-alamat'); });
+    });
+    hitung();
+})();
+</script>
+<?= $this->endSection() ?>

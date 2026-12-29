@@ -207,4 +207,5 @@ $kartuStatus = static function (bool $besar) use ($status, $langkah, $ambil, $tr
 
 <?= $this->section('scripts') ?>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"></script>
-<script
+<script src="<?= base_url('js/qr.js') ?>"></script>
+<?= $this->endSection() ?>

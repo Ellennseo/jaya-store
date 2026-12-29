@@ -286,3 +286,8 @@ $errors = flash_errors();
     <div hidden data-toast="<?= esc(session()->getFlashdata('ditambah'), 'attr') ?>" data-tautan="<?= site_url('keranjang') ?>" data-label="Lihat keranjang"></div>
 <?php endif; ?>
 <?= $this->renderSection('toast') ?>
+
+<script src="<?= base_url('js/jaya.js') ?>"></script>
+<?= $this->renderSection('scripts') ?>
+</body>
+</html>
