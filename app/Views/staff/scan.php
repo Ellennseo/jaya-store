@@ -11,8 +11,18 @@ $errors = flash_errors();
 $manual = static fn (string $id): string => '<form action="' . site_url('staff/scan/buka') . '" method="get">'
     . '<label class="lb" for="' . $id . '">Kode QR rusak atau tidak terbaca? Ketik kodenya</label>'
     . '<div class="baris g8"><input id="' . $id . '" name="kode" class="in bulat" placeholder="TRX-... atau AMB-..." autocomplete="off" autocapitalize="characters" spellcheck="false" required>'
-    . '<button class="bt" type="submit" style="height:48px">Buka</button></div></form>'
-    . '<label class="tautan-foto"><input type="file" accept="image/*" capture="environment" class="js-foto sr">' . ikon('image', 15) . ' Atau pakai foto kode QR</label>';
+    . '<button class="bt" type="submit" style="height:48px">Buka</button></div></form>';
+// Laptop: kotak tarik dan taruh foto kode QR (bisa juga diklik atau ditempel dengan Ctrl+V)
+$zonaFoto = '<label class="zona-foto" data-zona-foto>'
+    . '<input type="file" accept="image/*" class="js-foto sr" aria-describedby="ketZonaFoto">'
+    . '<span class="lingkar ikon-zona">' . ikon('image', 26, 2) . '</span>'
+    . '<span class="kol g4"><b class="t15 judul-zona">Tarik foto kode QR ke sini</b>'
+    . '<span class="mu t12" id="ketZonaFoto">Lepas file gambar di kotak ini, atau tempel dengan Ctrl+V</span></span>'
+    . '<span class="bt s o">' . ikon('upload', 15) . ' Pilih file foto</span></label>';
+// HP: tombol foto (kamera atau galeri)
+$tombolFoto = '<label class="bt o w h50 tombol-foto"><input type="file" accept="image/*" class="js-foto sr">' . ikon('image', 18) . ' Pakai foto kode QR</label>'
+    . '<p class="mu t12 tengah" style="margin-top:6px">Ambil foto baru atau pilih dari galeri</p>';
+$atau = '<div class="atau" aria-hidden="true">atau</div>';
 $sudut = '';
 foreach (['left:0;top:0;border-width:4px 0 0 4px;border-radius:14px 0 0 0', 'right:0;top:0;border-width:4px 4px 0 0;border-radius:0 14px 0 0',
           'left:0;bottom:0;border-width:0 0 4px 4px;border-radius:0 0 0 14px', 'right:0;bottom:0;border-width:0 4px 4px 0;border-radius:0 0 14px 0'] as $pos) {
@@ -63,7 +73,7 @@ foreach (['left:0;top:0;border-width:4px 0 0 4px;border-radius:14px 0 0 0', 'rig
     <div class="kol-hasil" id="kolomHasil">
         <span class="gagang hp"></span>
         <?php if ($errors): ?><div class="kotak-peringatan hp" role="alert" style="margin-bottom:12px"><?= ikon('warn', 20, 2.2) ?><div><?php foreach ($errors as $e): ?><div><?= esc($e) ?></div><?php endforeach; ?></div></div><?php endif; ?>
-        <div class="manual-hp hp"><?= $manual('kodeH') ?></div>
+        <div class="manual-hp hp kol g12"><div><?= $tombolFoto ?></div><?= $atau ?><?= $manual('kodeH') ?></div>
 
         <div id="kartuHasil" hidden>
             <div id="hasilBerhasil" class="cd p20 kol g10 kartu-hasil" style="border:2px solid var(--lime)">
@@ -83,6 +93,11 @@ foreach (['left:0;top:0;border-width:4px 0 0 4px;border-radius:14px 0 0 0', 'rig
                 </div>
                 <button class="bt w js-lagi" type="button">Scan lagi</button>
             </div>
+        </div>
+
+        <div class="cd p18 lp kol g12">
+            <h2 class="t15">Pakai foto kode QR</h2>
+            <?= $zonaFoto ?>
         </div>
 
         <div class="cd riwayat lp" style="padding:18px 20px 8px;margin-top:16px">
@@ -105,8 +120,8 @@ foreach (['left:0;top:0;border-width:4px 0 0 4px;border-radius:14px 0 0 0', 'rig
     .kol-kamera { display: flex; flex-direction: column; gap: 16px; }
     .kotak-kamera { overflow: hidden; }
     .panel-scan .kamera { height: 420px; }
-    .tautan-foto { display: inline-flex; gap: 6px; align-items: center; margin-top: 12px; font-weight: 700; font-size: calc(var(--f13) * var(--sk)); color: var(--aksen); cursor: pointer; }
     #pesanKamera .bt.o { border-color: rgba(243,245,239,.4); }
+    @media (min-width: 992px) { #kartuHasil { margin-bottom: 16px; } }
     @media (max-width: 991.98px) {
         .hal-scan .isi { padding: 0; }
         .panel-scan { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 0; background: #050605; }
@@ -257,6 +272,7 @@ foreach (['left:0;top:0;border-width:4px 0 0 4px;border-radius:14px 0 0 0', 'rig
         tampilkanKartu(false);
     }
     function ketemu(isi) {
+        clearInterval(pindahTimer);
         berjalan = false;
         terakhir = isi;
         if (window.JayaGetar) { window.JayaGetar(80); }
@@ -324,29 +340,102 @@ foreach (['left:0;top:0;border-width:4px 0 0 4px;border-radius:14px 0 0 0', 'rig
         layar.classList.remove('ada-hasil');
         if (aliran) { berjalan = true; putar(); }
     }
+    // Baca kode QR dari foto: dipilih lewat tombol, ditarik ke kotak, atau ditempel (Ctrl+V)
+    var zona = document.querySelector('[data-zona-foto]');
+    var judulZona = zona ? zona.querySelector('.judul-zona') : null;
+    var teksZona = judulZona ? judulZona.textContent : '';
+    function zonaMembaca(ya) {
+        if (!zona) { return; }
+        zona.classList.toggle('membaca', ya);
+        judulZona.textContent = ya ? 'Membaca kode QR dari foto…' : teksZona;
+    }
+    function gagalTeks(judul, isi) {
+        var teks = document.createElement('span');
+        teks.textContent = isi;
+        gagal(judul, teks);
+    }
+    function prosesFoto(file) {
+        if (!file) { return; }
+        if (!/^image\//.test(file.type)) {
+            gagalTeks('Bukan file gambar', 'File "' + file.name + '" bukan gambar. Pakai foto JPG atau PNG yang berisi kode QR.');
+            return;
+        }
+        zonaMembaca(true);
+        var gambar = new Image();
+        gambar.onload = function () {
+            siapkanDetektor().then(function () {
+                return baca(gambar, gambar.naturalWidth, gambar.naturalHeight);
+            }).then(function (isi) {
+                URL.revokeObjectURL(gambar.src);
+                zonaMembaca(false);
+                if (isi) { ketemu(isi); return; }
+                gagalTeks('Kode QR tidak terbaca', 'Tidak ada kode QR yang terbaca di foto. Foto lebih dekat, pastikan terang dan tidak buram.');
+            }).catch(function () {
+                zonaMembaca(false);
+                gagalTeks('Pembaca belum siap', 'Pembaca kode QR gagal dimuat. Periksa koneksi internet, atau ketik kodenya.');
+            });
+        };
+        gambar.onerror = function () {
+            URL.revokeObjectURL(gambar.src);
+            zonaMembaca(false);
+            gagalTeks('Gambar tidak bisa dibuka', 'File gambar rusak atau formatnya tidak didukung browser. Coba foto JPG atau PNG.');
+        };
+        gambar.src = URL.createObjectURL(file);
+    }
     document.querySelectorAll('.js-foto').forEach(function (input) {
         input.addEventListener('change', function () {
             var file = input.files && input.files[0];
             input.value = '';
-            if (!file) { return; }
-            var gambar = new Image();
-            gambar.onload = function () {
-                siapkanDetektor().then(function () {
-                    return baca(gambar, gambar.naturalWidth, gambar.naturalHeight);
-                }).then(function (isi) {
-                    URL.revokeObjectURL(gambar.src);
-                    if (isi) { ketemu(isi); return; }
-                    var teks = document.createElement('span');
-                    teks.textContent = 'Tidak ada kode QR yang terbaca di foto. Foto lebih dekat, pastikan terang dan tidak buram.';
-                    gagal('Kode QR tidak terbaca', teks);
-                }).catch(function () {
-                    var teks = document.createElement('span');
-                    teks.textContent = 'Pembaca kode QR gagal dimuat. Periksa koneksi internet, atau ketik kodenya.';
-                    gagal('Pembaca belum siap', teks);
-                });
-            };
-            gambar.src = URL.createObjectURL(file);
+            prosesFoto(file);
         });
+    });
+
+    // Tarik dan taruh: file boleh dilepas di mana saja di halaman ini, kotak foto ikut menyala
+    var hitungSeret = 0;
+    function bawaFile(e) { return !!(e.dataTransfer && [].indexOf.call(e.dataTransfer.types || [], 'Files') >= 0); }
+    function selesaiSeret() {
+        hitungSeret = 0;
+        document.body.classList.remove('sedang-seret');
+        if (zona) { zona.classList.remove('di-atas'); }
+        if (judulZona && !zona.classList.contains('membaca')) { judulZona.textContent = teksZona; }
+    }
+    document.addEventListener('dragenter', function (e) {
+        if (!bawaFile(e)) { return; }
+        e.preventDefault();
+        hitungSeret++;
+        document.body.classList.add('sedang-seret');
+        if (judulZona && !zona.classList.contains('membaca')) { judulZona.textContent = 'Lepaskan foto di sini'; }
+    });
+    document.addEventListener('dragover', function (e) {
+        if (!bawaFile(e)) { return; }
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        if (zona) { zona.classList.toggle('di-atas', zona.contains(e.target)); }
+    });
+    document.addEventListener('dragleave', function (e) {
+        if (!bawaFile(e)) { return; }
+        hitungSeret = Math.max(0, hitungSeret - 1);
+        if (!hitungSeret) { selesaiSeret(); }
+    });
+    document.addEventListener('drop', function (e) {
+        if (!bawaFile(e)) { return; }
+        e.preventDefault();
+        selesaiSeret();
+        var file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) { prosesFoto(file); } else { gagalTeks('Gambar tidak terbawa', 'Simpan dulu gambarnya ke laptop, lalu tarik file-nya ke kotak foto.'); }
+    });
+
+    // Tempel gambar (misalnya tangkapan layar chat WhatsApp) dengan Ctrl+V
+    document.addEventListener('paste', function (e) {
+        var isi = e.clipboardData && e.clipboardData.items;
+        if (!isi) { return; }
+        for (var i = 0; i < isi.length; i++) {
+            if (isi[i].kind === 'file' && /^image\//.test(isi[i].type)) {
+                e.preventDefault();
+                prosesFoto(isi[i].getAsFile());
+                return;
+            }
+        }
     });
     document.querySelectorAll('.js-lagi').forEach(function (b) { b.addEventListener('click', scanLagi); });
     el('tombolNyala').addEventListener('click', nyalakan);

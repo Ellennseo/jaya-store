@@ -657,3 +657,42 @@ body:not(.ada-tab) .bar-pilihan { bottom: calc(18px + env(safe-area-inset-bottom
 @media (min-width: 992px) { .grid2-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .dua-kolom > *, .grid2 > *, .grid3 > *, .grid4 > *, .grid2-l > * { min-width: 0; }
 @media (max-width: 991.98px) { .hal-katalog #bannerOffline { margin-top: 74px; } }
+
+/* ---------- 23. Efek arahkan kursor: halus, mode gelap jadi sedikit terang, mode terang/krem sedikit gelap ---------- */
+:root, html[data-tema="gelap"] { --hover-f: brightness(1.14); --hover-bg: rgba(255,255,255,.08); --tekan: .97; }
+html[data-tema="terang"], html[data-tema="krem"] { --hover-f: brightness(.93); --hover-bg: rgba(20,22,18,.05); }
+.bt, .ik, .ch, .nl, .tab, .geser, .segmen button, .saklar, .sp button, .spk button, .laci .item, .menu-akun .dd a, .menu-akun .dd button,
+.menu-kartu, .opsi, .pilih-peran, .hari-buka span, .ubin-tema, .kartu, .zona-foto, .in, .toast a, .toast button, .tautan, .tautan-tombol {
+    transition: background-color .22s ease, border-color .22s ease, color .22s ease, filter .22s ease, box-shadow .22s ease, transform .14s ease;
+}
+@media (hover: hover) {
+    .bt:hover:not(:disabled):not(.mati), .ik:hover, .ch:hover, .geser:hover:not(:disabled), .segmen button:hover,
+    .saklar:hover:not(:disabled), .sp button:hover:not(:disabled), .spk button:hover:not(:disabled),
+    .nl.on:hover, .tab[aria-current="page"]:hover, .hari-buka input:checked + span:hover { filter: var(--hover-f); }
+    .nl:not(.on):hover, .tab:not([aria-current="page"]):hover, .laci .item:not([aria-current="page"]):hover, .menu-akun .dd a:hover, .menu-akun .dd button:hover { background: var(--hover-bg); }
+    .laci .item[aria-current="page"]:hover, .laci .item.sorot:hover { filter: var(--hover-f); }
+    .opsi:hover, .pilih-peran:hover, .ubin-tema:hover, .hari-buka input:not(:checked) + span:hover, .kartu:hover, .menu-kartu:hover { border-color: var(--mu); }
+    .kartu.dipilih:hover, .opsi.terpilih:hover, .pilih-peran.terpilih:hover { border-color: var(--tx); }
+    .in:hover:not(:focus):not(:disabled) { border-color: var(--ln2); }
+    .toast a:hover, .toast button:hover, .tautan:hover, .tautan-tombol:hover { filter: var(--hover-f); }
+    /* tombol berlatar gelap/putih: lapisan tipis supaya perubahan terang/gelapnya terlihat jelas */
+    .ik:hover, .ch:not(.on):not([aria-pressed="true"]):hover, .bt.o:hover:not(:disabled), .bt.x:hover:not(:disabled), .segmen button:not([aria-pressed="true"]):hover { box-shadow: inset 0 0 0 100px var(--hover-bg); }
+    .kc .ik:hover, .nav-l .bt.o:hover { box-shadow: var(--tk-sh), inset 0 0 0 100px var(--hover-bg); }
+}
+.bt:active:not(:disabled):not(.mati), .ik:active, .ch:active, .geser:active:not(:disabled), .sp button:active:not(:disabled), .spk button:active:not(:disabled) { transform: scale(var(--tekan, .97)); }
+
+/* ---------- 24. Kotak tarik dan taruh foto kode QR (Scan Nota) ---------- */
+.zona-foto { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; min-height: 196px; padding: 22px 18px; border-radius: 20px; border: 2px dashed var(--ln2); background: var(--bg); cursor: pointer; }
+.zona-foto .ikon-zona { width: 58px; height: 58px; background: var(--sf2); color: var(--aksen); transition: background-color .22s ease, color .22s ease; }
+.zona-foto:focus-within { outline: 3px solid var(--aksen); outline-offset: 2px; }
+@media (hover: hover) { .zona-foto:hover { border-color: var(--aksen); } .zona-foto:hover .ikon-zona { background: var(--lime); color: var(--ink); } }
+.sedang-seret .zona-foto { border-color: var(--aksen); background: color-mix(in srgb, var(--lime) 7%, var(--bg)); }
+.zona-foto.di-atas { border-style: solid; background: color-mix(in srgb, var(--lime) 16%, var(--bg)); transform: scale(1.01); }
+.zona-foto.di-atas .ikon-zona, .zona-foto.membaca .ikon-zona { background: var(--lime); color: var(--ink); }
+.zona-foto.membaca { pointer-events: none; }
+.zona-foto.membaca .ikon-zona svg { animation: kedip .8s ease-in-out infinite alternate; }
+@keyframes kedip { to { opacity: .35; } }
+.atau { display: flex; align-items: center; gap: 12px; color: var(--mu); font-size: calc(var(--f12) * var(--sk)); font-weight: 700; }
+.atau::before, .atau::after { content: ""; flex: 1; height: 1px; background: var(--ln2); }
+.tombol-foto { cursor: pointer; }
+html[data-gerak="kurang"] .bt:active, html[data-gerak="kurang"] .ik:active, html[data-gerak="kurang"] .ch:active, html[data-gerak="kurang"] .geser:active, html[data-gerak="kurang"] .zona-foto.di-atas { transform: none; }
