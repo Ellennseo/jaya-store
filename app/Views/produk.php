@@ -36,9 +36,9 @@ $formBeli = static function (bool $hp) use ($p, $role, $maks, $habis, $bisa) {
     }
 
     return '<form method="post" action="' . site_url('keranjang/tambah/' . $p['id']) . '" class="js-beli baris g10" style="flex:1;width:100%" data-harga="' . (float) $p['harga'] . '" data-maks="' . $maks . '">'
-        . csrf_field() . '<input type="hidden" name="jumlah" value="1">'
+        . csrf_field()
         . '<div class="spk"><button type="button" class="js-kurang" aria-label="Kurangi ' . $nama . '" disabled>' . ikon('minus', 16, 2.4) . '</button>'
-        . '<b class="js-n" aria-live="polite">1</b><button type="button" class="ad js-tambah" aria-label="Tambah ' . $nama . '"' . ($maks <= 1 ? ' disabled' : '') . '>' . ikon('plus', 16, 2.4) . '</button></div>'
+        . '<input class="js-n" type="number" name="jumlah" inputmode="numeric" min="1" max="' . $maks . '" value="1" aria-label="Jumlah ' . $nama . ', bisa diketik"><button type="button" class="ad js-tambah" aria-label="Tambah ' . $nama . '"' . ($maks <= 1 ? ' disabled' : '') . '>' . ikon('plus', 16, 2.4) . '</button></div>'
         . '<button type="submit" class="bt butuh-internet" style="flex:1;height:var(--ta);padding:0 12px" data-getar>' . ikon('bag', 16) . ' Tambah · <span class="js-total">' . rupiah($p['harga']) . '</span></button></form>';
 };
 ?>
@@ -93,15 +93,28 @@ $formBeli = static function (bool $hp) use ($p, $role, $maks, $habis, $bisa) {
 <script>
 [].forEach.call(document.querySelectorAll('.js-beli'), function (f) {
     var n = 1, maks = Number(f.dataset.maks), harga = Number(f.dataset.harga);
+    var kotakN = f.querySelector('.js-n');
     function gambar() {
-        f.querySelector('.js-n').textContent = n;
-        f.querySelector('[name="jumlah"]').value = n;
+        if (document.activeElement !== kotakN) { kotakN.value = n; }
         f.querySelector('.js-kurang').disabled = n <= 1;
         f.querySelector('.js-tambah').disabled = n >= maks;
         f.querySelector('.js-total').textContent = 'Rp ' + (n * harga).toLocaleString('id-ID');
     }
     f.querySelector('.js-kurang').addEventListener('click', function () { if (n > 1) { n--; gambar(); } });
     f.querySelector('.js-tambah').addEventListener('click', function () { if (n < maks) { n++; gambar(); } });
+    // Jumlah bisa diketik langsung; lebih dari stok otomatis jadi jumlah maksimal
+    kotakN.addEventListener('input', function () {
+        var v = parseInt(kotakN.value, 10);
+        if (isNaN(v) || v < 1) { return; }
+        if (v > maks) { v = maks; kotakN.value = maks; }
+        n = v; gambar();
+    });
+    kotakN.addEventListener('change', function () {
+        var v = parseInt(kotakN.value, 10);
+        n = isNaN(v) || v < 1 ? (n || 1) : Math.min(v, maks);
+        kotakN.value = n; gambar();
+    });
+    kotakN.addEventListener('focus', function () { kotakN.select(); });
 });
 </script>
 <?= $this->endSection() ?>

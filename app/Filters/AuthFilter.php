@@ -15,6 +15,10 @@ class AuthFilter implements FilterInterface
     {
         $sesi = session();
         if (! $sesi->get('logged_in')) {
+            if ($request->isAJAX()) {
+                // Pengecekan otomatis dari browser: jawab singkat, halaman akan memuat ulang sendiri ke halaman masuk
+                return service('response')->setStatusCode(401)->setJSON(['masuk' => false]);
+            }
             $ref = $request->getHeaderLine('Referer');
             $sesi->set('redirect_url', $request->getMethod() === 'GET' ? current_url() : (str_starts_with($ref, rtrim(site_url('/'), '/')) ? $ref : site_url('/')));
 
@@ -42,7 +46,7 @@ class AuthFilter implements FilterInterface
         if ($arguments && ! in_array($user['role'], $arguments, true)) {
             return service('response')
                 ->setStatusCode(403)
-                ->setBody(view('halaman/403', ['judul' => 'Akses ditolak', 'peran' => $user['role']]));
+                ->setBody(view('halaman/403', ['judul' => 'Akses ditolak', 'peran' => $user['role'], 'boleh' => $arguments]));
         }
     }
 

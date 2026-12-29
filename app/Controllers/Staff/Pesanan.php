@@ -60,7 +60,11 @@ class Pesanan extends BaseController
         ]);
     }
 
-    /** JSON untuk halaman kasir: pesanan terbaru (dipakai untuk bunyi pemberitahuan pesanan baru). */
+    /**
+     * JSON untuk pembaruan otomatis kasir dan admin (lihat "pembaruan otomatis" di public/js/jaya.js):
+     * pesanan terbaru untuk bunyi pemberitahuan, sidik jari semua pesanan untuk memuat ulang daftar
+     * Pesanan Masuk, dan status satu pesanan (?id=) untuk memuat ulang halaman detailnya.
+     */
     public function cek()
     {
         $t = model(TransaksiModel::class)
@@ -68,14 +72,22 @@ class Pesanan extends BaseController
             ->join('users', 'users.id = transaksi.pelanggan_id', 'left')
             ->orderBy('transaksi.id', 'DESC')->first();
 
-        return $this->response->setJSON([
+        $data = [
             'terbaru' => (int) ($t['id'] ?? 0),
             'kode'    => $t['kode_transaksi'] ?? '',
             'nama'    => $t['pelanggan'] ?? $t['nama_penerima'] ?? '',
             'url'     => $t ? site_url('staff/pesanan/' . $t['id']) : site_url('staff/pesanan'),
             'baru'    => model(TransaksiModel::class, false)->where('status', 'dipesan')->countAllResults(),
             'jam'     => date('H.i'),
-        ]);
+            'versi'   => versi_data('pesanan'),
+        ];
+        $id = (int) $this->request->getGet('id');
+        if ($id > 0) {
+            $satu           = model(TransaksiModel::class, false)->select('status')->find($id);
+            $data['status'] = $satu['status'] ?? null;
+        }
+
+        return $this->response->setHeader('Cache-Control', 'no-store')->setJSON($data);
     }
 
     /** Ambil satu pesanan beserta nama pelanggan, kasir, dan daftar barangnya. */
@@ -112,7 +124,7 @@ class Pesanan extends BaseController
             'kembali'  => site_url('staff/pesanan'),
             'nota'     => site_url('staff/pesanan/nota/' . $id),
             'staf'     => true,
-            'dariScan' => $this->request->getGet('scan') === '1',
+            'dariScan' => $this->request->getGet('scan') === '1' && session()->get('role') === 'kasir',
         ]);
     }
 
@@ -124,10 +136,12 @@ class Pesanan extends BaseController
             return redirect()->to('/staff/pesanan')->with('errors', ['Pesanan tidak ditemukan.']);
         }
 
-        return view('staff/nota', $data + [
-            'kembali' => site_url('staff/pesanan/' . $id),
-            'scan'    => site_url('staff/scan'),
-        ]);
+        $nota = ['kembali' => site_url('staff/pesanan/' . $id)];
+        if (session()->get('role') === 'kasir') {
+            $nota['scan'] = site_url('staff/scan');   // scan nota khusus kasir
+        }
+
+        return view('staff/nota', $data + $nota);
     }
 
     /* ------------------------------------------------------------------

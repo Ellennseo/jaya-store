@@ -73,8 +73,8 @@ $role = old('role') ?? 'kasir';
         <div>
             <div class="lb">Peran</div>
             <div class="kol g8">
-                <label class="pilih-peran"><input type="radio" name="role" value="kasir" <?= $role === 'kasir' ? 'checked' : '' ?>><span class="bulat"></span><span><b style="display:block">Kasir</b><span class="mu t12">Pesanan masuk, scan nota, cetak nota.</span></span></label>
-                <label class="pilih-peran"><input type="radio" name="role" value="admin" <?= $role === 'admin' ? 'checked' : '' ?>><span class="bulat"></span><span><b style="display:block">Admin</b><span class="mu t12">Semua akses kasir, plus produk, kategori, laporan, dan data toko.</span></span></label>
+                <label class="pilih-peran"><input type="radio" name="role" value="kasir" <?= $role === 'kasir' ? 'checked' : '' ?>><span class="bulat"></span><span><b style="display:block">Kasir</b><span class="mu t12">Pesanan masuk, scan nota, cetak nota, tambah stok barang.</span></span></label>
+                <label class="pilih-peran"><input type="radio" name="role" value="admin" <?= $role === 'admin' ? 'checked' : '' ?>><span class="bulat"></span><span><b style="display:block">Admin</b><span class="mu t12">Pesanan masuk, produk dan stok, kategori, akun kasir, dan data toko. Scan nota khusus kasir, laporan khusus pemilik.</span></span></label>
             </div>
         </div>
         <button class="bt w" type="submit"><?= ikon('plus', 15, 2.6) ?> Buat akun</button>

@@ -38,9 +38,9 @@ Di C:\xampp\php\php.ini pastikan extension=intl aktif (tanpa tanda ;).
 
 Akun demo:
 Akun demo (dibuat oleh UserSeeder, ganti password sebelum dipakai sungguhan):
-- Admin     : admin@jaya.test / admin12345        -> kelola produk, kategori, pesanan, laporan
-- Pemilik   : pemilik@jaya.test / pemilik12345    -> dashboard dan laporan penjualan
-- Kasir     : kasir@jaya.test / kasir12345        -> pesanan masuk dan cetak nota
+- Admin     : admin@jaya.test / admin12345        -> pesanan masuk, produk dan stok, kategori, data toko, akun kasir
+- Pemilik   : pemilik@jaya.test / pemilik12345    -> dashboard, laporan penjualan, tambah stok
+- Kasir     : kasir@jaya.test / kasir12345        -> pesanan masuk, scan nota, cetak nota, tambah stok
 - Pelanggan : pelanggan@jaya.test / pelanggan12345 -> belanja dan riwayat pesanan
 
 Setelah menarik pembaruan kode (git pull), jalankan lagi:

@@ -188,8 +188,12 @@ class Keranjang extends BaseController
             return $this->buang($keranjang, $id, $produk['nama']);
         }
         if ($jumlah > $produk['stok']) {
+            // Jumlah yang diketik melebihi stok: isi dengan jumlah terbanyak yang tersedia
+            $keranjang[$id] = (int) $produk['stok'];
+            $this->simpan($keranjang);
+
             return redirect()->to('/keranjang#item-' . $id)
-                ->with('errors', ['Stok ' . $produk['nama'] . ' tinggal ' . $produk['stok'] . '.']);
+                ->with('errors', ['Stok ' . $produk['nama'] . ' tinggal ' . $produk['stok'] . ', jadi jumlahnya diisi ' . $produk['stok'] . '.']);
         }
 
         $keranjang[$id] = $jumlah;

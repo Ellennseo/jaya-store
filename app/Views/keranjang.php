@@ -29,7 +29,7 @@ $pengatur = static function (array $it, bool $besar = false): string {
         : '<button type="submit" name="ubah" value="-1" aria-label="Kurangi ' . $nama . '">' . ikon('minus', 15, 2.4) . '</button>';
 
     return '<form method="post" action="' . site_url('keranjang/ubah/' . $p['id']) . '" class="sp' . ($besar ? ' h44' : '') . '">' . csrf_field()
-        . '<input type="hidden" name="jumlah" value="' . $n . '">' . $kurang . '<span class="n" aria-label="Jumlah ' . $nama . '">' . $n . '</span>'
+        . $kurang . '<input class="n js-ketik" type="number" name="jumlah" inputmode="numeric" min="0" max="' . (int) $p['stok'] . '" value="' . $n . '" data-awal="' . $n . '" aria-label="Jumlah ' . $nama . ', bisa diketik">'
         . '<button type="submit" name="ubah" value="1" class="ad" aria-label="Tambah ' . $nama . '"' . ($maks ? ' disabled title="Sesuai stok"' : '') . ' data-getar>' . ikon('plus', 15, 2.4) . '</button></form>';
 };
 $hapus = static fn (array $p, string $kelas, string $isi): string => '<form method="post" action="' . site_url('keranjang/hapus/' . $p['id']) . '">' . csrf_field()
@@ -127,6 +127,26 @@ $hapus = static fn (array $p, string $kelas, string $isi): string => '<form meth
         </div>
     </div>
 <?php endif; ?>
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script>
+/* Jumlah di keranjang bisa diketik langsung, lalu tersimpan saat menekan Enter atau pindah kolom. */
+[].forEach.call(document.querySelectorAll('.js-ketik'), function (kotak) {
+    var form = kotak.form;
+    function kirim() {
+        var awal = Number(kotak.dataset.awal), maks = Number(kotak.max);
+        var v = parseInt(kotak.value, 10);
+        if (kotak.value.trim() === '' || isNaN(v) || v < 0) { kotak.value = awal; return; }
+        if (v > maks) { v = maks; kotak.value = maks; window.JayaToast && window.JayaToast('Jumlah disesuaikan dengan stok: ' + maks, { ikon: 'warn' }); }
+        if (v === awal) { return; }
+        if (form.requestSubmit) { form.requestSubmit(); } else { form.submit(); }
+    }
+    kotak.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); kirim(); } });
+    kotak.addEventListener('change', kirim);
+    kotak.addEventListener('focus', function () { kotak.select(); });
+});
+</script>
 <?= $this->endSection() ?>
 
 <?= $this->section('toast') ?>

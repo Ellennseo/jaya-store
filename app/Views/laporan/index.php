@@ -68,7 +68,7 @@ $this->setVar('kepala', ['judul' => 'Laporan', 'sub' => $labelPer, 'tab' => 'Lap
                     <thead><tr><th>Kode</th><th>Pelanggan</th><th>Jam</th><th>Metode</th><th class="ka">Total</th></tr></thead>
                     <tbody>
                     <?php foreach ($transaksi as $x): ?>
-                        <tr><td><a href="<?= site_url(session()->get('role') === 'admin' ? 'staff/pesanan/' . $x['id'] : 'laporan') ?>" class="b7"><?= esc($x['kode_transaksi']) ?></a></td><td><?= esc($x['pelanggan'] ?? '-') ?></td>
+                        <tr><td><b><?= esc($x['kode_transaksi']) ?></b></td><td><?= esc($x['pelanggan'] ?? '-') ?></td>
                             <td class="mu"><?= date('H.i', strtotime($x['tanggal'])) ?></td><td><?= $x['metode'] === 'ambil' ? 'Ambil' : 'Diantar' ?></td><td class="ka nowrap"><b><?= rupiah($x['total']) ?></b></td></tr>
                     <?php endforeach; ?>
                     </tbody>

@@ -19,9 +19,11 @@ $menu = [
     'kategori' => ['tag', 'Kelola Kategori', $jumlahKategori . ' kategori', 'admin/kategori'],
     'laporan'  => ['chart', 'Laporan Penjualan', 'Harian dan bulanan', 'laporan'],
     'toko'     => ['store', 'Pengaturan Toko', 'Jam buka, ongkir, akun kasir', 'admin/toko'],
+    'stok'     => ['layers', 'Stok Barang', $stokTipis ? $stokTipis . ' produk perlu restok' : 'Tambah stok barang yang baru datang', 'stok'],
     'katalog'  => ['home', 'Lihat Katalog', 'Tampilan seperti pelanggan', ''],
 ];
-$pilih = ['admin' => ['pesanan', 'scan', 'produk', 'kategori', 'laporan', 'toko', 'katalog'], 'kasir' => ['pesanan', 'scan', 'katalog'], 'pemilik' => ['laporan', 'katalog']][$role] ?? ['katalog'];
+$pilih = ['admin' => ['pesanan', 'produk', 'kategori', 'toko', 'katalog'], 'kasir' => ['pesanan', 'scan', 'stok', 'katalog'], 'pemilik' => ['laporan', 'stok', 'katalog']][$role] ?? ['katalog'];
+$urlRestok = site_url($role === 'admin' ? 'admin/produk?saring=restok' : 'stok?saring=restok');
 $kartuMenu = static function (string $k) use ($menu): string {
     [$ik, $j, $s, $u] = $menu[$k];
     return '<a href="' . site_url($u === '' ? '/' : $u) . '" class="cd menu-kartu"><span class="lingkar bul-lime">' . ikon($ik, 22) . '</span>'
@@ -39,7 +41,7 @@ $this->setVar('kepala', ['judul' => 'Dashboard', 'sub' => $nama, 'tab' => 'Dashb
         <div class="stat lime"><div class="t13 b7">Penjualan hari ini</div><div class="angka"><?= rupiah($penjualanHariIni) ?></div><div class="t12 b6">Dari <?= $selesaiHariIni ?> pesanan selesai</div></div>
         <a class="cd stat" href="<?= site_url(in_array($role, ['admin', 'kasir'], true) ? 'staff/pesanan' : 'laporan') ?>" style="text-decoration:none;color:var(--tx)"><div class="mu b7">Pesanan baru</div><div class="angka" style="<?= $pesananBaru ? 'color:var(--kuning)' : '' ?>"><?= $pesananBaru ?></div></a>
         <div class="cd stat"><div class="mu b7">Jumlah produk</div><div class="angka"><?= $jumlahProduk ?></div></div>
-        <a class="cd stat" href="<?= $role === 'admin' ? site_url('admin/produk?saring=restok') : '#' ?>" style="text-decoration:none;color:var(--tx)"><div class="mu b7">Perlu restok (stok ≤ <?= $batas ?>)</div><div class="angka" style="<?= $stokTipis ? 'color:var(--koral)' : '' ?>"><?= $stokTipis ?></div></a>
+        <a class="cd stat" href="<?= $urlRestok ?>" style="text-decoration:none;color:var(--tx)"><div class="mu b7">Perlu restok (stok ≤ <?= $batas ?>)</div><div class="angka" style="<?= $stokTipis ? 'color:var(--koral)' : '' ?>"><?= $stokTipis ?></div></a>
     </div>
     <h2 class="t18" style="margin:28px 0 14px">Menu</h2>
     <div class="grid3"><?php foreach ($pilih as $k) { echo $kartuMenu($k); } ?></div>
@@ -58,7 +60,7 @@ $this->setVar('kepala', ['judul' => 'Dashboard', 'sub' => $nama, 'tab' => 'Dashb
     <div class="grid3" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
         <div class="cd p12"><div class="mu t11 b7">Pesanan baru</div><b class="t22" style="<?= $pesananBaru ? 'color:var(--kuning)' : '' ?>"><?= $pesananBaru ?></b></div>
         <div class="cd p12"><div class="mu t11 b7">Produk</div><b class="t22"><?= $jumlahProduk ?></b></div>
-        <div class="cd p12"><div class="mu t11 b7">Perlu restok</div><b class="t22" style="<?= $stokTipis ? 'color:var(--koral)' : '' ?>"><?= $stokTipis ?></b></div>
+        <a class="cd p12" href="<?= $urlRestok ?>" style="text-decoration:none;color:var(--tx)"><div class="mu t11 b7">Perlu restok</div><b class="t22" style="<?= $stokTipis ? 'color:var(--koral)' : '' ?>"><?= $stokTipis ?></b></a>
     </div>
     <h2 class="t16" style="margin-top:6px">Menu</h2>
     <?php foreach ($pilih as $k) { echo $kartuMenu($k); } ?>

@@ -696,3 +696,32 @@ html[data-tema="terang"], html[data-tema="krem"] { --hover-f: brightness(.93); -
 .atau::before, .atau::after { content: ""; flex: 1; height: 1px; background: var(--ln2); }
 .tombol-foto { cursor: pointer; }
 html[data-gerak="kurang"] .bt:active, html[data-gerak="kurang"] .ik:active, html[data-gerak="kurang"] .ch:active, html[data-gerak="kurang"] .geser:active, html[data-gerak="kurang"] .zona-foto.di-atas { transform: none; }
+
+/* ---------- 25. Pemisah kategori di katalog ---------- */
+.grup-kat + .grup-kat { margin-top: 24px; }
+.judul-grup { display: flex; align-items: center; gap: 10px; margin: 2px 0 12px; scroll-margin-top: 90px; }
+.judul-grup .bul { width: 32px; height: 32px; border-radius: 999px; background: var(--sf2); color: var(--aksen); display: flex; align-items: center; justify-content: center; flex: none; }
+.judul-grup h3 { font-size: calc(var(--f16) * var(--sk)); }
+.judul-grup .garis { flex: 1; height: 1px; background: var(--ln2); min-width: 16px; }
+@media (min-width: 992px) { .grup-kat + .grup-kat { margin-top: 30px; } .judul-grup h3 { font-size: calc(18px * var(--sk)); } }
+
+/* ---------- 26. Jumlah barang bisa diketik ---------- */
+.sp input.n, .spk input.js-n {
+    border: 0; background: transparent; color: var(--tx); font: inherit; font-weight: 800; text-align: center; padding: 0;
+    -moz-appearance: textfield; appearance: textfield; border-radius: 8px; outline: none;
+}
+.sp input.n { width: 4ch; min-width: 30px; height: 30px; }
+.spk input.js-n { width: 3.4ch; min-width: 24px; height: 28px; }
+.sp input.n::-webkit-outer-spin-button, .sp input.n::-webkit-inner-spin-button,
+.spk input.js-n::-webkit-outer-spin-button, .spk input.js-n::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.sp input.n:focus, .spk input.js-n:focus { background: var(--sf); box-shadow: 0 0 0 2px var(--aksen); }
+@media (hover: hover) { .sp input.n:hover:not(:focus), .spk input.js-n:hover:not(:focus) { box-shadow: inset 0 0 0 100px var(--hover-bg); } }
+
+/* ---------- 27. Tombol geser: lingkaran lime di kanan, tanpa panah › › › ---------- */
+.geser { padding: 0 6px 0 6px; }
+.geser .panah { display: none; }
+.geser .bul { order: 2; }
+.geser .teks { padding-left: 58px; }   /* selebar lingkaran + jarak, supaya tulisan tetap di tengah tombol */
+.geser .bul svg { transition: transform .2s ease; }
+@media (hover: hover) { .geser:hover:not(:disabled) .bul svg { transform: translateX(3px); } }
+html[data-gerak="kurang"] .geser .bul svg { transition: none; transform: none; }

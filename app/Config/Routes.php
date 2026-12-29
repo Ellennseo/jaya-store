@@ -53,7 +53,17 @@ $routes->group('', ['filter' => 'auth:pelanggan'], static function ($routes) {
 
 $routes->get('dashboard', 'Dashboard::index', ['filter' => 'auth:admin,kasir,pemilik']);
 
-$routes->get('laporan', 'Laporan::index', ['filter' => 'auth:admin,pemilik']);
+// Laporan penjualan: khusus pemilik toko
+$routes->get('laporan', 'Laporan::index', ['filter' => 'auth:pemilik']);
+
+// Pembaruan otomatis Dashboard, Stok Barang, dan Laporan (dicek browser secara berkala)
+$routes->get('segar/(:segment)', 'Segar::cek/$1', ['filter' => 'auth:admin,kasir,pemilik']);
+
+// Stok barang: kasir dan pemilik bisa menambah stok (admin juga, lewat halaman Produk)
+$routes->group('stok', ['filter' => 'auth:admin,kasir,pemilik'], static function ($routes) {
+    $routes->get('/', 'Stok::index');
+    $routes->post('tambah/(:num)', 'Stok::tambah/$1');
+});
 
 $routes->group('staff', ['filter' => 'auth:admin,kasir'], static function ($routes) {
     $routes->get('pesanan', 'Staff\Pesanan::index');
@@ -64,7 +74,10 @@ $routes->group('staff', ['filter' => 'auth:admin,kasir'], static function ($rout
     $routes->post('pesanan/siap/(:num)', 'Staff\Pesanan::siap/$1');
     $routes->post('pesanan/selesai/(:num)', 'Staff\Pesanan::selesai/$1');
     $routes->post('pesanan/batal/(:num)', 'Staff\Pesanan::batal/$1');
+});
 
+// Scan nota: khusus kasir
+$routes->group('staff', ['filter' => 'auth:kasir'], static function ($routes) {
     $routes->get('scan', 'Staff\Pesanan::scan');
     $routes->get('scan/cari', 'Staff\Pesanan::cari');
     $routes->get('scan/buka', 'Staff\Pesanan::buka');

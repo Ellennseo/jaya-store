@@ -2,7 +2,7 @@
  * Perilaku tampilan Jaya Store yang dipakai di semua halaman:
  * laci menu, kotak konfirmasi, pemberitahuan singkat, kembali ke atas, internet terputus,
  * tampilkan password, pilihan berbentuk kartu, saklar, getar, halaman Pengaturan,
- * pantau status pesanan (pelanggan), pantau pesanan baru (kasir), dan efek lensa kaca.
+ * pembaruan otomatis (status pesanan pelanggan, pesanan baru kasir, dashboard, stok, laporan), dan efek lensa kaca.
  */
 (function () {
     'use strict';
@@ -317,41 +317,118 @@
         });
     });
 
-    /* ---------- pantau status pesanan (pelanggan) ---------- */
+    /* ---------- pembaruan otomatis ----------
+     * Browser menanyakan data kecil (JSON) ke server secara berkala. Halaman hanya dimuat ulang kalau datanya
+     * benar-benar berubah, dan ditunda selama tab tidak dibuka, pengguna sedang mengisi form, ada kotak
+     * konfirmasi terbuka, atau internet putus. Atribut pemicunya dipasang di <body> oleh layouts/main.php.
+     */
+    var berhenti = false, menunggu = false, GULIR = 'jaya-gulir', TOLAK = 'jaya-cek-tolak';
+
+    // Kembalikan posisi gulir setelah halaman dimuat ulang otomatis
+    try {
+        var gulir = JSON.parse(sessionStorage.getItem(GULIR) || 'null');
+        sessionStorage.removeItem(GULIR);
+        if (gulir && gulir.u === location.pathname + location.search) {
+            window.addEventListener('load', function () { window.scrollTo(0, gulir.y); });
+        }
+    } catch (e) {}
+
+    /** Pengguna sedang mengetik, memilih, atau ada isian yang sudah diubah tapi belum dikirim. */
+    function sibukMengisi() {
+        var a = document.activeElement;
+        if (a && (a.isContentEditable || /^(TEXTAREA|SELECT)$/.test(a.tagName) ||
+            (a.tagName === 'INPUT' && !/^(button|submit|reset|checkbox|radio|range|color|file|image)$/.test(a.type)))) { return true; }
+        if (document.querySelector('dialog[open], details[open]')) { return true; }
+        return $$('form input, form textarea, form select').some(function (el) {
+            if (el.type === 'hidden' || el.disabled) { return false; }
+            if (el.type === 'checkbox' || el.type === 'radio') { return el.checked !== el.defaultChecked; }
+            if (el.tagName === 'SELECT') { return [].some.call(el.options, function (o) { return o.selected !== o.defaultSelected; }); }
+            return el.value !== el.defaultValue;
+        });
+    }
+
+    function muatUlang(tunda) {
+        if (menunggu) { return; }
+        menunggu = true;
+        setTimeout(function coba() {
+            if (document.hidden || navigator.onLine === false || sibukMengisi()) { setTimeout(coba, 4000); return; }
+            try { sessionStorage.setItem(GULIR, JSON.stringify({ u: location.pathname + location.search, y: window.scrollY })); } catch (e) {}
+            location.reload();
+        }, tunda || 0);
+    }
+
+    /* Jawaban bukan data: sesi masuk habis, atau sistem keamanan hosting (misalnya aes.js di InfinityFree)
+       meminta cek ulang browser. Muat ulang sekali supaya lolos cek; kalau dalam 3 menit tertolak lagi, berhenti
+       dan beri tahu pengguna, supaya tidak berputar terus. */
+    function tertolak() {
+        var kini = Date.now(), lalu = 0;
+        try { lalu = Number(sessionStorage.getItem(TOLAK)) || 0; } catch (e) {}
+        if (kini - lalu < 180000) {
+            if (!berhenti) {
+                berhenti = true;
+                toast('Pembaruan otomatis berhenti. Muat ulang halaman untuk melihat data terbaru.', { ikon: 'warn', tautan: location.href, label: 'Muat ulang', lama: 30000 });
+            }
+            return;
+        }
+        try { sessionStorage.setItem(TOLAK, String(kini)); } catch (e) {}
+        muatUlang();
+    }
+
+    function ambilJson(url) {
+        if (berhenti || !window.fetch) { return Promise.resolve(null); }
+        return fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
+            .then(function (r) {
+                if (r.ok && (r.headers.get('content-type') || '').indexOf('json') !== -1) { return r.json(); }
+                if (r.ok || r.status === 401) { tertolak(); }
+                return null;
+            })
+            .catch(function () { return null; });
+    }
+
+    /** Jalankan cek() setiap `detik`, dan langsung sekali saat tab dibuka lagi. */
+    function jadwal(cek, detik, walauTersembunyi) {
+        function putar() { if (!berhenti && navigator.onLine !== false && (walauTersembunyi || !document.hidden)) { cek(); } }
+        setInterval(putar, detik * 1000);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) { putar(); } });
+    }
+
+    /* Pelanggan: status pesanan (tiap 20 detik di halaman pesanan, 60 detik di halaman lain) */
     (function () {
         var url = document.body.getAttribute('data-pantau-pesanan');
-        if (!url || !window.fetch) { return; }
+        if (!url) { return; }
+        var detik = Number(document.body.getAttribute('data-pantau-detik')) || 60;
+        var muat = document.body.hasAttribute('data-muat-ulang');
         var kunci = 'jaya-status-' + (document.body.getAttribute('data-user') || '');
+        var awal = null;   // status saat halaman ini dibuka
         function lama() { try { return JSON.parse(localStorage.getItem(kunci)) || null; } catch (e) { return null; } }
         function cek() {
-            if (document.hidden || navigator.onLine === false) { return; }
-            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, credentials: 'same-origin' })
-                .then(function (r) { return r.ok ? r.json() : null; })
-                .then(function (d) {
-                    if (!d || !d.pesanan) { return; }
-                    var sebelum = lama(), sekarang = {};
-                    d.pesanan.forEach(function (p) {
-                        sekarang[p.id] = p.status;
-                        if (sebelum && sebelum[p.id] && sebelum[p.id] !== p.status) {
-                            var judul = 'Pesanan ' + p.label.toLowerCase();
-                            toast(p.kode + ': ' + p.label, { tautan: p.url, label: 'Lihat', ikon: 'bell', lama: 9000 });
-                            if (d.notifikasi && 'Notification' in window && Notification.permission === 'granted') {
-                                try { new Notification(judul, { body: p.kode + ' · ' + p.pesan, icon: d.ikon, tag: 'jaya-' + p.id }); } catch (e) {}
-                            }
+            ambilJson(url).then(function (d) {
+                if (!d || !d.pesanan) { return; }
+                var sebelum = lama(), sekarang = {}, berubah = false;
+                d.pesanan.forEach(function (p) {
+                    sekarang[p.id] = p.status;
+                    if (awal && awal[p.id] !== p.status) { berubah = true; }
+                    if (sebelum && sebelum[p.id] && sebelum[p.id] !== p.status) {
+                        toast(p.kode + ': ' + p.label, { tautan: p.url, label: 'Lihat', ikon: 'bell', lama: 9000 });
+                        if (d.notifikasi && 'Notification' in window && Notification.permission === 'granted') {
+                            try { new Notification('Pesanan ' + p.label.toLowerCase(), { body: p.kode + ' · ' + p.pesan, icon: d.ikon, tag: 'jaya-' + p.id }); } catch (e) {}
                         }
-                    });
-                    try { localStorage.setItem(kunci, JSON.stringify(sekarang)); } catch (e) {}
-                }).catch(function () {});
+                    }
+                });
+                try { localStorage.setItem(kunci, JSON.stringify(sekarang)); } catch (e) {}
+                if (!awal) { awal = sekarang; return; }
+                if (berubah && muat) { muatUlang(2500); }
+            });
         }
         cek();
-        setInterval(cek, 30000);
-        document.addEventListener('visibilitychange', function () { if (!document.hidden) { cek(); } });
+        jadwal(cek, detik);
     })();
 
-    /* ---------- pantau pesanan baru (kasir dan admin) ---------- */
+    /* Kasir dan admin: pesanan baru (tiap 20 detik, tetap jalan walau tab tidak dibuka supaya bunyinya terdengar).
+       Daftar Pesanan Masuk dimuat ulang saat ada perubahan apa pun, detail pesanan saat status pesanan itu berubah. */
     (function () {
         var url = document.body.getAttribute('data-pantau-kasir');
-        if (!url || !window.fetch) { return; }
+        if (!url) { return; }
         var suara = null;
         document.addEventListener('click', function () {
             if (!suara && (window.AudioContext || window.webkitAudioContext)) { suara = new (window.AudioContext || window.webkitAudioContext)(); }
@@ -367,30 +444,43 @@
                 o.start(suara.currentTime + t); o.stop(suara.currentTime + t + 0.16);
             });
         }
-        var terbaru = Number(document.body.getAttribute('data-terbaru') || 0);
+        var b = document.body;
+        var terbaru = Number(b.getAttribute('data-terbaru') || 0);
+        var muat = b.hasAttribute('data-muat-ulang'), versi = b.getAttribute('data-versi');
+        var idPantau = b.getAttribute('data-pantau-id'), statusAwal = b.getAttribute('data-pantau-status');
+        if (idPantau) { url += (url.indexOf('?') === -1 ? '?' : '&') + 'id=' + encodeURIComponent(idPantau); }
         function cek() {
-            if (navigator.onLine === false) { return; }
-            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, credentials: 'same-origin' })
-                .then(function (r) { return r.ok ? r.json() : null; })
-                .then(function (d) {
-                    if (!d) { return; }
-                    $$('[data-jam-pantau]').forEach(function (el) { el.textContent = d.jam; });
-                    if (d.terbaru > terbaru) {
-                        terbaru = d.terbaru;
-                        bunyi(); getar(200);
-                        var muat = document.body.hasAttribute('data-muat-ulang');
-                        toast('Pesanan baru masuk: ' + d.kode, { tautan: muat ? window.location.href : d.url, label: muat ? 'Muat' : 'Buka', ikon: 'bell', lama: 15000 });
-                        if (muat && !document.querySelector('dialog[open]')) { setTimeout(function () { window.location.reload(); }, 2500); }
-                        if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-                            try { new Notification('Pesanan baru masuk', { body: d.kode + ' · ' + d.nama, tag: 'jaya-kasir' }); } catch (e) {}
-                        }
+            ambilJson(url).then(function (d) {
+                if (!d) { return; }
+                $$('[data-jam-pantau]').forEach(function (el) { el.textContent = d.jam; });
+                var baru = d.terbaru > terbaru;
+                if (baru) {
+                    terbaru = d.terbaru;
+                    bunyi(); getar(200);
+                    toast('Pesanan baru masuk: ' + d.kode, { tautan: muat ? location.href : d.url, label: muat ? 'Muat' : 'Buka', ikon: 'bell', lama: 15000 });
+                    if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+                        try { new Notification('Pesanan baru masuk', { body: d.kode + ' · ' + d.nama, tag: 'jaya-kasir' }); } catch (e) {}
                     }
-                }).catch(function () {});
+                }
+                if ((muat && versi && d.versi && d.versi !== versi) || (idPantau && d.status && d.status !== statusAwal)) {
+                    muatUlang(baru ? 2500 : 0);
+                }
+            });
         }
-        setInterval(cek, 20000);
+        jadwal(cek, 20, true);
         if ('Notification' in window && Notification.permission === 'default') {
             document.addEventListener('click', function () { Notification.requestPermission(); }, { once: true });
         }
+    })();
+
+    /* Dashboard, Stok Barang (tiap 2 menit) dan Laporan (tiap 5 menit) */
+    (function () {
+        var url = document.body.getAttribute('data-segar');
+        if (!url) { return; }
+        var versi = document.body.getAttribute('data-segar-versi');
+        jadwal(function () {
+            ambilJson(url).then(function (d) { if (d && d.versi && d.versi !== versi) { muatUlang(); } });
+        }, Number(document.body.getAttribute('data-segar-detik')) || 120);
     })();
 
     /* ---------- efek lensa di tepi kaca (opsional, khusus Chrome) ---------- */

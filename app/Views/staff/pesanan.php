@@ -1,6 +1,7 @@
 <?php
 /**
- * Pesanan Masuk (kasir dan admin). Pesanan baru muncul otomatis (lihat "pantau pesanan baru" di jaya.js).
+ * Pesanan Masuk (kasir dan admin). Halaman memuat ulang sendiri saat ada pesanan baru atau status berubah
+ * (lihat "pembaruan otomatis" di public/js/jaya.js dan atribut <body> di layouts/main.php).
  * @var array  $pesanan
  * @var string $tab
  * @var string $cari
@@ -10,8 +11,7 @@
  * @var float  $hariIni
  */
 $this->extend('layouts/main');
-$this->setVar('kepala', ['judul' => 'Pesanan Masuk', 'sub' => $berjalan ? $berjalan . ' pesanan berjalan' : 'Belum ada pesanan', 'tab' => 'Pesanan', 'menu' => 'Pesanan Masuk',
-    'atas' => true, 'muatUlang' => $tab === 'berjalan' && $cari === '']);
+$this->setVar('kepala', ['judul' => 'Pesanan Masuk', 'sub' => $berjalan ? $berjalan . ' pesanan berjalan' : 'Belum ada pesanan', 'tab' => 'Pesanan', 'menu' => 'Pesanan Masuk', 'atas' => true]);
 $labelTab = static fn (string $k, string $t): string => $k === 'berjalan' ? $t . ' (' . $berjalan . ')' : $t;
 $url = static fn (string $k): string => site_url('staff/pesanan') . '?' . http_build_query(array_filter(['tab' => $k === 'berjalan' ? null : $k, 'cari' => $cari ?: null]));
 ?>
@@ -46,7 +46,9 @@ $url = static fn (string $k): string => site_url('staff/pesanan') . '?' . http_b
         <p><?= $cari !== '' ? 'Periksa lagi kode atau nama yang diketik.' : 'Pesanan baru muncul di sini otomatis, disertai bunyi pemberitahuan. Tidak perlu memuat ulang halaman.' ?></p>
     </div>
     <div class="baris" style="justify-content:center;padding:6px 0"><span class="pl abu-lm h30"><span class="titik"></span>Terhubung · diperbarui <span data-jam-pantau><?= date('H.i') ?></span></span></div>
-    <div style="padding:14px 0;max-width:420px;margin:0 auto"><a class="bt o w" href="<?= site_url('staff/scan') ?>"><?= ikon('scan', 16) ?> Scan nota pelanggan</a></div>
+    <?php if (session()->get('role') === 'kasir'): ?>
+        <div style="padding:14px 0;max-width:420px;margin:0 auto"><a class="bt o w" href="<?= site_url('staff/scan') ?>"><?= ikon('scan', 16) ?> Scan nota pelanggan</a></div>
+    <?php endif; ?>
 <?php else: ?>
     <!-- Laptop: tabel -->
     <div class="cd lp" style="overflow:hidden">

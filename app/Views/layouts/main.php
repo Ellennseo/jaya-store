@@ -27,18 +27,18 @@ $status = toko_status();
 // Menu laptop dan laci: [tulisan, alamat, ikon]
 $menuPeran = [
     'pelanggan' => [['Katalog', '', 'home'], ['Pesanan Saya', 'pesanan', 'receipt']],
-    'kasir'     => [['Dashboard', 'dashboard', 'chart'], ['Pesanan Masuk', 'staff/pesanan', 'receipt'], ['Scan Nota', 'staff/scan', 'scan'], ['Katalog', '', 'home']],
-    'admin'     => [['Dashboard', 'dashboard', 'chart'], ['Pesanan Masuk', 'staff/pesanan', 'receipt'], ['Scan Nota', 'staff/scan', 'scan'],
-                    ['Produk', 'admin/produk', 'box'], ['Kategori', 'admin/kategori', 'tag'], ['Laporan', 'laporan', 'list'], ['Toko', 'admin/toko', 'store']],
-    'pemilik'   => [['Dashboard', 'dashboard', 'chart'], ['Laporan', 'laporan', 'list'], ['Katalog', '', 'home']],
+    'kasir'     => [['Dashboard', 'dashboard', 'chart'], ['Pesanan Masuk', 'staff/pesanan', 'receipt'], ['Scan Nota', 'staff/scan', 'scan'], ['Stok Barang', 'stok', 'layers'], ['Katalog', '', 'home']],
+    'admin'     => [['Dashboard', 'dashboard', 'chart'], ['Pesanan Masuk', 'staff/pesanan', 'receipt'],
+                    ['Produk', 'admin/produk', 'box'], ['Kategori', 'admin/kategori', 'tag'], ['Toko', 'admin/toko', 'store']],
+    'pemilik'   => [['Dashboard', 'dashboard', 'chart'], ['Laporan', 'laporan', 'list'], ['Stok Barang', 'stok', 'layers'], ['Katalog', '', 'home']],
     'tamu'      => [['Katalog', '', 'home']],
 ][$role] ?? [['Katalog', '', 'home']];
 // Menu bawah HP: [tulisan, alamat, ikon]
 $tabPeran = [
     'pelanggan' => [['Katalog', '', 'home'], ['Keranjang', 'keranjang', 'bag'], ['Pesanan', 'pesanan', 'receipt'], ['Akun', 'akun', 'user']],
-    'kasir'     => [['Pesanan', 'staff/pesanan', 'receipt'], ['Scan', 'staff/scan', 'scan'], ['Katalog', '', 'home'], ['Akun', 'akun', 'user']],
+    'kasir'     => [['Pesanan', 'staff/pesanan', 'receipt'], ['Scan', 'staff/scan', 'scan'], ['Stok', 'stok', 'layers'], ['Akun', 'akun', 'user']],
     'admin'     => [['Dashboard', 'dashboard', 'chart'], ['Pesanan', 'staff/pesanan', 'receipt'], ['Produk', 'admin/produk', 'box'], ['Akun', 'akun', 'user']],
-    'pemilik'   => [['Dashboard', 'dashboard', 'chart'], ['Laporan', 'laporan', 'list'], ['Katalog', '', 'home'], ['Akun', 'akun', 'user']],
+    'pemilik'   => [['Dashboard', 'dashboard', 'chart'], ['Laporan', 'laporan', 'list'], ['Stok', 'stok', 'layers'], ['Akun', 'akun', 'user']],
 ][$role] ?? [];
 $adaTab = ! $polos && $tabPeran && empty($k['tanpaTab']) && $k['mode'] !== 'tanpa';
 $aktifTab = $k['tab'] ?? null;
@@ -54,20 +54,42 @@ if ($aktifMenu === null) {
     }
 }
 $judulTab = ! empty($judul) ? $judul . ' - ' . toko('nama') : toko('nama') . ' - Toko Sembako';
-// Atribut <body>: pantau status pesanan (pelanggan) dan pesanan baru (kasir/admin)
+// Atribut <body> untuk pembaruan otomatis (lihat "pembaruan otomatis" di public/js/jaya.js)
 $attrBody = ' data-sw="' . base_url('sw.js') . '"';
 if ($login) {
     $attrBody .= ' data-user="' . (int) session()->get('user_id') . '"';
 }
 if ($role === 'pelanggan') {
-    $attrBody .= ' data-pantau-pesanan="' . site_url('pesanan/status') . '"';
+    // Status pesanan dicek hanya selama masih ada pesanan berjalan: tiap 20 detik di halaman pesanan
+    // (lalu dimuat ulang saat status berubah), tiap 60 detik di halaman lain (pemberitahuan saja).
+    $adaAktif = db_connect()->table('transaksi')->where('pelanggan_id', (int) session()->get('user_id'))->whereIn('status', status_aktif())->countAllResults() > 0;
+    if ($adaAktif) {
+        $hlmPesanan = $path === 'pesanan' || str_starts_with($path, 'pesanan/');
+        $attrBody .= ' data-pantau-pesanan="' . site_url('pesanan/status') . '" data-pantau-detik="' . ($hlmPesanan ? 20 : 60) . '"' . ($hlmPesanan ? ' data-muat-ulang' : '');
+    }
 }
 if (in_array($role, ['kasir', 'admin'], true)) {
+    // Pesanan baru dicek tiap 20 detik di semua halaman (bunyi + pemberitahuan).
     $terbaru = (int) (db_connect()->table('transaksi')->selectMax('id', 'm')->get()->getRow()->m ?? 0);
     $attrBody .= ' data-pantau-kasir="' . site_url('staff/pesanan/cek') . '" data-terbaru="' . $terbaru . '"';
-    if (! empty($k['muatUlang'])) {
-        $attrBody .= ' data-muat-ulang';
+    if ($path === 'staff/pesanan') {
+        // Daftar Pesanan Masuk dimuat ulang saat ada pesanan baru atau status pesanan mana pun berubah
+        $attrBody .= ' data-muat-ulang data-versi="' . versi_data('pesanan') . '"';
+    } elseif (preg_match('#^staff/pesanan/(\d+)$#', $path, $m)) {
+        // Detail pesanan dimuat ulang saat status pesanan itu berubah (diproses kasir lain atau dibatalkan pelanggan)
+        $satu = db_connect()->table('transaksi')->select('status')->where('id', (int) $m[1])->get()->getRow();
+        if ($satu) {
+            $attrBody .= ' data-pantau-id="' . (int) $m[1] . '" data-pantau-status="' . esc($satu->status, 'attr') . '"';
+        }
     }
+}
+// Dashboard dan Stok Barang dicek tiap 2 menit, Laporan tiap 5 menit (hanya kalau periodenya mencakup hari ini)
+$segar = ['dashboard' => 120, 'stok' => 120];
+if ($path === 'laporan' && isset($akhir) && $akhir >= date('Y-m-d')) {
+    $segar['laporan'] = 300;
+}
+if ($login && $role !== 'pelanggan' && isset($segar[$path])) {
+    $attrBody .= ' data-segar="' . site_url('segar/' . $path) . '" data-segar-detik="' . $segar[$path] . '" data-segar-versi="' . versi_data($path) . '"';
 }
 $errors = flash_errors();
 ?>
@@ -79,14 +101,14 @@ $errors = flash_errors();
     <meta name="theme-color" content="#0C0D0B">
     <meta name="description" content="<?= esc(toko('nama')) ?>: toko sembako. Lihat harga dan stok, pesan dari rumah, ambil di toko atau diantar. Bayar di tempat (COD).">
     <title><?= esc($judulTab) ?></title>
-    <script src="<?= base_url('js/tema.js') ?>"></script>
+    <script src="<?= aset('js/tema.js') ?>"></script>
     <link rel="icon" href="<?= base_url('favicon.svg') ?>" type="image/svg+xml">
     <link rel="apple-touch-icon" href="<?= base_url('ikon/ikon-180.png') ?>">
     <link rel="manifest" href="<?= base_url('manifest.webmanifest') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link href="<?= base_url('css/jaya.css') ?>" rel="stylesheet">
+    <link href="<?= aset('css/jaya.css') ?>" rel="stylesheet">
     <?= $this->renderSection('kepala_tambahan') ?>
 </head>
 <body class="<?= $adaTab ? 'ada-tab' : '' ?> <?= esc($k['kelasBody'] ?? '', 'attr') ?>"<?= $attrBody ?><?= ! empty($k['gayaBody']) ? ' style="' . esc($k['gayaBody'], 'attr') . '"' : '' ?>>
@@ -287,7 +309,7 @@ $errors = flash_errors();
 <?php endif; ?>
 <?= $this->renderSection('toast') ?>
 
-<script src="<?= base_url('js/jaya.js') ?>"></script>
+<script src="<?= aset('js/jaya.js') ?>"></script>
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>

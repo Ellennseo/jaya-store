@@ -120,8 +120,28 @@ $alamatPendek = trim(explode(',', (string) toko('alamat'))[0]);
 <?php elseif (! $produk): ?>
     <div class="kosong"><span class="lingkar"><?= ikon('box', 42, 1.8) ?></span><h2>Belum ada produk</h2><p>Produk akan tampil di sini setelah ditambahkan toko.</p></div>
 <?php else: ?>
+    <?php
+    // Kelompokkan produk per kategori (urut nama kategori), produk tanpa kategori di paling bawah
+    $grupProduk = [];
+    foreach ($produk as $p) {
+        $grupProduk[(int) $p['kategori_id']][] = $p;
+    }
+    $namaKat = [];
+    foreach ($kategori as $kt) {
+        $namaKat[(int) $kt['id']] = $kt['nama'];
+    }
+    $urutKat = array_merge(array_keys($namaKat), array_diff(array_keys($grupProduk), array_keys($namaKat)));
+    ?>
+    <?php foreach ($urutKat as $kid): if (empty($grupProduk[$kid])) { continue; } $namaGrup = $namaKat[$kid] ?? 'Lainnya'; ?>
+    <section class="grup-kat" data-grup="<?= $kid ?>" aria-labelledby="judulKat<?= $kid ?>">
+        <div class="judul-grup">
+            <span class="bul"><?= ikon(ikon_kategori($namaGrup), 16, 1.9) ?></span>
+            <h3 id="judulKat<?= $kid ?>"><?= esc($namaGrup) ?></h3>
+            <span class="garis" aria-hidden="true"></span>
+            <span class="mu t12 b7"><?= count($grupProduk[$kid]) ?> produk</span>
+        </div>
     <div class="daftar-produk">
-        <?php foreach ($produk as $p):
+        <?php foreach ($grupProduk[$kid] as $p):
             $id      = (int) $p['id'];
             $stok    = (int) $p['stok'];
             $diKrj   = (int) ($keranjang[$id] ?? 0);
@@ -133,7 +153,6 @@ $alamatPendek = trim(explode(',', (string) toko('alamat'))[0]);
                 <?= foto_produk($p, 104, 18, $habis) ?>
                 <div class="badan">
                     <div class="rw atas" style="gap:6px"><h3><a href="<?= site_url('produk/' . $id) ?>"><?= esc($p['nama']) ?></a></h3><span class="pl <?= $pill[0] ?>"><?= $pill[1] ?></span></div>
-                    <div class="meta"><?= ikon('tag', 13) ?><?= esc($p['kategori'] ?: 'Lainnya') ?></div>
                     <?php if ($diKrj > 0): ?>
                         <div class="meta hijau js-biasa"><?= ikon('check', 13, 2.6) ?><?= $diKrj ?> di keranjang</div>
                     <?php else: ?>
@@ -159,7 +178,7 @@ $alamatPendek = trim(explode(',', (string) toko('alamat'))[0]);
                             <button type="button" class="bt xs d js-batal" aria-label="Batal pilih <?= esc($p['nama'], 'attr') ?>"><?= ikon('x', 13, 2.4) ?> Batal</button>
                             <div class="spk">
                                 <button type="button" class="js-kurang" aria-label="Kurangi <?= esc($p['nama'], 'attr') ?>"></button>
-                                <b class="js-n" aria-live="polite">1</b>
+                                <input class="js-n" type="number" inputmode="numeric" min="1" max="<?= $maks ?>" value="1" aria-label="Jumlah <?= esc($p['nama'], 'attr') ?>, bisa diketik">
                                 <button type="button" class="ad js-tambah" aria-label="Tambah <?= esc($p['nama'], 'attr') ?>" data-getar><?= ikon('plus', 16, 2.4) ?></button>
                             </div>
                         </div>
@@ -168,6 +187,8 @@ $alamatPendek = trim(explode(',', (string) toko('alamat'))[0]);
             </article>
         <?php endforeach; ?>
     </div>
+    </section>
+    <?php endforeach; ?>
 
     <div class="ujung" data-ujung>
         <div class="garis"><span></span><b>Sudah sampai bawah</b><span></span></div>
@@ -221,12 +242,16 @@ $alamatPendek = trim(explode(',', (string) toko('alamat'))[0]);
 /* Filter kategori langsung di browser */
 (function () {
     var chips = [].slice.call(document.querySelectorAll('[data-kat]')).filter(function (c) { return c.tagName === 'BUTTON'; });
-    var kartu = [].slice.call(document.querySelectorAll('.kartu[data-id]'));
+    var grup = [].slice.call(document.querySelectorAll('.grup-kat[data-grup]'));
     chips.forEach(function (chip) {
         chip.addEventListener('click', function () {
             var k = chip.getAttribute('data-kat'), n = 0;
             chips.forEach(function (c) { var on = c === chip; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-            kartu.forEach(function (el) { var ok = k === 'semua' || el.getAttribute('data-kat') === k; el.hidden = !ok; if (ok) { n++; } });
+            grup.forEach(function (g) {
+                var ok = k === 'semua' || g.getAttribute('data-grup') === k;
+                g.hidden = !ok;
+                if (ok) { n += g.querySelectorAll('.kartu[data-id]').length; }
+            });
             ['jumlahTampil', 'jumlahUjung'].forEach(function (id) { var e = document.getElementById(id); if (e) { e.textContent = n; } });
         });
     });
@@ -277,7 +302,8 @@ $alamatPendek = trim(explode(',', (string) toko('alamat'))[0]);
             teks.hidden = !p;
             if (!p) { return; }
             var maks = p.n >= Number(el.dataset.maks);
-            el.querySelector('.js-n').textContent = p.n;
+            var kotakN = el.querySelector('.js-n');
+            if (document.activeElement !== kotakN) { kotakN.value = p.n; }
             el.querySelector('.js-tambah').disabled = maks;
             var kurang = el.querySelector('.js-kurang');
             kurang.className = 'js-kurang' + (p.n === 1 ? ' hapus' : '');
@@ -302,6 +328,22 @@ $alamatPendek = trim(explode(',', (string) toko('alamat'))[0]);
         el.querySelector('.js-kurang').addEventListener('click', function () { atur(id, (pilihan[id] ? pilihan[id].n : 1) - 1); });
         el.querySelector('.js-tambah').addEventListener('click', function () { atur(id, (pilihan[id] ? pilihan[id].n : 0) + 1); });
         el.querySelector('.js-batal').addEventListener('click', function () { atur(id, 0); });
+        // Jumlah bisa diketik langsung; lebih dari stok otomatis jadi jumlah maksimal
+        var kotakN = el.querySelector('.js-n');
+        kotakN.addEventListener('input', function () {
+            var v = parseInt(kotakN.value, 10), maks = Number(el.dataset.maks);
+            if (isNaN(v) || v < 1) { return; }
+            if (v > maks) { v = maks; kotakN.value = maks; }
+            atur(id, v);
+        });
+        kotakN.addEventListener('change', function () {
+            var v = parseInt(kotakN.value, 10);
+            if (kotakN.value.trim() === '' || isNaN(v)) { kotakN.value = pilihan[id] ? pilihan[id].n : 1; return; }
+            atur(id, v);
+            if (pilihan[id]) { kotakN.value = pilihan[id].n; }
+        });
+        kotakN.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); kotakN.blur(); } });
+        kotakN.addEventListener('focus', function () { kotakN.select(); });
     });
     ['batalSemua', 'batalSemuaL'].forEach(function (b) {
         document.getElementById(b).addEventListener('click', function () { pilihan = {}; simpan(); gambar(); });
